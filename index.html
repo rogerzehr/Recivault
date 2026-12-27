@@ -1,0 +1,2112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ReciVault — Smart Recipe & Meal Planner</title>
+
+  <!-- iPhone PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ReciVault" />
+  <meta name="theme-color" content="#FAF9F6" />
+
+  <!-- Inter Font & Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'] },
+          colors: {
+            coral: {
+              50: '#FFF4F1',
+              100: '#FFE5DE',
+              200: '#FFC8BA',
+              300: '#FFA08A',
+              400: '#FF7F62',
+              500: '#FF6B4A',
+              600: '#E85334',
+              700: '#C43E24'
+            },
+            cream: '#FAF9F6'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #EFECE6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: none;
+    }
+    .app-shell {
+      background-color: #FAF9F6;
+      min-height: 100dvh;
+    }
+    @media (min-width: 640px) {
+      .app-shell {
+        min-height: calc(100vh - 2rem);
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+        border-radius: 2.25rem;
+        box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0,0,0,0.06);
+        overflow: hidden;
+      }
+    }
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    .pt-safe {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      50% { transform: scale(1.1); opacity: 0.4; }
+      100% { transform: scale(0.85); opacity: 0.9; }
+    }
+    .animate-pulse-ring { animation: pulse-ring 1.6s ease-in-out infinite; }
+    @keyframes slide-up {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  </style>
+</head>
+<body class="flex justify-center text-stone-900">
+
+  <!-- Main Mobile-First App Shell -->
+  <div id="app" class="app-shell relative flex flex-col w-full max-w-md mx-auto">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-stone-200/70 px-4 pt-safe pb-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-coral-400 to-coral-600 flex items-center justify-center shadow-sm shadow-coral-500/30 text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-none text-stone-900">ReciVault</h1>
+          <p id="header-subtitle" class="text-[11px] font-medium text-stone-500 mt-0.5">AI Recipe Extractor</p>
+        </div>
+      </div>
+
+      <button id="btn-settings" class="w-9 h-9 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-600 hover:text-coral-600 active:scale-95 transition" aria-label="Settings & Backup">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main id="main-content" class="flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4">
+
+      <!-- ==================== TAB 1: IMPORT ==================== -->
+      <section id="tab-import" class="space-y-4">
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/70 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-stone-900">Import from Social Media</h2>
+            <button id="btn-manual-create" class="text-xs font-semibold text-coral-600 hover:text-coral-700 bg-coral-50 px-2.5 py-1.5 rounded-full active:scale-95 transition">
+              + Manual
+            </button>
+          </div>
+
+          <p class="text-xs text-stone-500 leading-relaxed">
+            Paste any Instagram, YouTube, TikTok, Facebook, or recipe website link below to extract the recipe automatically.
+          </p>
+
+          <!-- Platform Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-600 border border-pink-100 shrink-0">Instagram</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-50 text-red-600 border border-red-100 shrink-0">YouTube</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-600 border border-blue-100 shrink-0">Facebook</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-700 border border-stone-200 shrink-0">TikTok</span>
+          </div>
+
+          <!-- Single Prominent URL Input with Paste & Clear Buttons -->
+          <div>
+            <label for="import-url" class="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">Shared Video or Recipe Link</label>
+            <div class="relative flex items-center">
+              <input id="import-url" type="url" inputmode="url" autocomplete="off" placeholder="https://www.instagram.com/reel/..." class="w-full rounded-2xl bg-stone-50 border border-stone-200 pl-3.5 pr-24 py-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-coral-500/40 focus:border-coral-500 transition" />
+              <div class="absolute right-2 flex items-center gap-1">
+                <button id="btn-clear-url" type="button" class="hidden w-7 h-7 rounded-xl bg-stone-200/80 text-stone-600 hover:bg-stone-300 flex items-center justify-center text-xs font-bold active:scale-90 transition" aria-label="Clear link">✕</button>
+                <button id="btn-paste-url" type="button" class="px-2.5 py-1.5 rounded-xl bg-coral-50 text-coral-600 border border-coral-200/70 text-[11px] font-bold hover:bg-coral-100 active:scale-95 transition">Paste</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-extract" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-coral-500 to-coral-600 text-white font-bold text-sm shadow-md shadow-coral-500/25 hover:from-coral-600 hover:to-coral-700 active:scale-[0.98] transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+            </svg>
+            Extract Recipe
+          </button>
+
+          <!-- Inline Notice / Error Banner -->
+          <div id="import-notice" class="hidden rounded-2xl p-3 text-xs leading-relaxed border"></div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="extract-loading" class="hidden bg-white rounded-3xl p-8 border border-stone-200/70 text-center space-y-3">
+          <div class="relative w-14 h-14 mx-auto flex items-center justify-center">
+            <div class="absolute inset-0 rounded-full bg-coral-100 animate-pulse-ring"></div>
+            <div class="w-10 h-10 rounded-full bg-coral-500 text-white flex items-center justify-center relative z-10">
+              <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+            </div>
+          </div>
+          <p id="extract-loading-title" class="text-sm font-bold text-stone-800">Fetching link metadata...</p>
+          <p id="extract-loading-sub" class="text-xs text-stone-500">Connecting to source &amp; looking for recipe data</p>
+          <button id="btn-cancel-extract" type="button" class="mt-2 px-4 py-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold active:scale-95 transition">
+            Cancel
+          </button>
+        </div>
+
+        <!-- Extracted Result Container -->
+        <div id="extract-result" class="hidden"></div>
+      </section>
+
+      <!-- ==================== TAB 2: FAVORITES ==================== -->
+      <section id="tab-favorites" class="hidden space-y-3.5">
+        <!-- Search Bar -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input id="search-favorites" type="search" placeholder="Search recipes or ingredients..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-stone-200/80 text-sm focus:outline-none focus:ring-2 focus:ring-coral-500/40 focus:border-coral-500 shadow-sm" />
+        </div>
+
+        <!-- Filter Chips + Sort Selector -->
+        <div class="flex items-center gap-2">
+          <div id="filter-chips" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <!-- Populated dynamically -->
+          </div>
+          <select id="sort-favorites" aria-label="Sort recipes" class="shrink-0 bg-white border border-stone-200/80 rounded-2xl px-2.5 py-1.5 text-xs font-bold text-stone-600 shadow-sm focus:outline-none focus:ring-2 focus:ring-coral-500/40">
+            <option value="newest">Newest</option>
+            <option value="highest">Highest Rated</option>
+            <option value="recent">Recently Cooked</option>
+          </select>
+        </div>
+
+        <!-- Recipes List -->
+        <div id="favorites-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 3: MEAL PLAN ==================== -->
+      <section id="tab-mealplan" class="hidden space-y-4">
+        <!-- Summary Card -->
+        <div class="bg-gradient-to-br from-coral-500 to-coral-600 rounded-3xl p-4 text-white shadow-md shadow-coral-500/20 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-medium text-coral-100">Weekly Meal Plan</p>
+            <h2 id="mealplan-count" class="text-xl font-extrabold mt-0.5">0 Meals Planned</h2>
+          </div>
+          <button id="btn-generate-groceries" class="px-3.5 py-2.5 rounded-2xl bg-white text-coral-600 font-bold text-xs shadow-sm active:scale-95 transition shrink-0">
+            Generate List
+          </button>
+        </div>
+
+        <!-- Day Selector Pills -->
+        <div id="day-selector" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- Selected Day Slots -->
+        <div id="mealplan-slots" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 4: GROCERIES ==================== -->
+      <section id="tab-groceries" class="hidden space-y-4">
+        <!-- Quick Add Manual Item -->
+        <form id="form-add-grocery" class="bg-white rounded-3xl p-3 shadow-sm border border-stone-200/70 flex items-center gap-2">
+          <input id="grocery-input" type="text" placeholder="Add item (e.g. Avocados, 3)" class="flex-1 bg-stone-50 rounded-2xl px-3.5 py-2.5 text-sm border border-stone-200 focus:outline-none focus:ring-2 focus:ring-coral-500/40" required />
+          <select id="grocery-aisle" class="bg-stone-50 rounded-2xl px-2.5 py-2.5 text-xs font-semibold text-stone-600 border border-stone-200 focus:outline-none">
+            <option value="Produce">Produce</option>
+            <option value="Meat & Poultry">Meat</option>
+            <option value="Dairy & Eggs">Dairy</option>
+            <option value="Pantry & Oils">Pantry</option>
+            <option value="Spices & Seasonings">Spices</option>
+            <option value="Other">Other</option>
+          </select>
+          <button type="submit" class="w-10 h-10 rounded-2xl bg-coral-500 text-white flex items-center justify-center shrink-0 active:scale-95 transition font-bold text-lg">+</button>
+        </form>
+
+        <!-- Actions Bar -->
+        <div class="flex items-center justify-between px-1">
+          <span id="grocery-summary" class="text-xs font-semibold text-stone-500">0 items</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-clear-checked" class="text-xs font-semibold text-stone-600 hover:text-stone-900 bg-white border border-stone-200 px-3 py-1.5 rounded-full active:scale-95 transition">Clear Checked</button>
+            <button id="btn-clear-all-groceries" class="text-xs font-semibold text-red-600 hover:text-red-700 bg-red-50 border border-red-100 px-3 py-1.5 rounded-full active:scale-95 transition">Clear All</button>
+          </div>
+        </div>
+
+        <!-- Grouped List -->
+        <div id="groceries-list" class="space-y-4"></div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Tab Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/95 backdrop-blur-lg border-t border-stone-200/80 px-2 pt-2 pb-safe sm:rounded-b-[2.25rem]">
+      <div class="grid grid-cols-4 gap-1">
+        <button data-tab="import" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span class="text-[10px] font-bold mt-1">Import</span>
+        </button>
+
+        <button data-tab="favorites" class="nav-tab relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+          </svg>
+          <span class="text-[10px] font-bold mt-1">Favorites</span>
+        </button>
+
+        <button data-tab="mealplan" class="nav-tab relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+          </svg>
+          <span class="text-[10px] font-bold mt-1">Meal Plan</span>
+        </button>
+
+        <button data-tab="groceries" class="nav-tab relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <div class="relative">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+            </svg>
+            <span id="grocery-badge" class="hidden absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-coral-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+          </div>
+          <span class="text-[10px] font-bold mt-1">Groceries</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Recipe Detail Modal -->
+    <div id="modal-detail" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+      <div class="bg-cream w-full max-w-md max-h-[92dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden animate-slide-up shadow-2xl">
+        <div id="modal-detail-content" class="flex-1 overflow-y-auto"></div>
+      </div>
+    </div>
+
+    <!-- Meal Plan Picker Modal -->
+    <div id="modal-meal-picker" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-md max-h-[82dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden animate-slide-up p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 id="picker-title" class="text-base font-bold text-stone-900">Select a Recipe</h3>
+          <button onclick="closeModal('modal-meal-picker')" class="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-500 font-bold">✕</button>
+        </div>
+        <div id="picker-list" class="overflow-y-auto space-y-2 pb-2"></div>
+      </div>
+    </div>
+
+    <!-- Edit / Manual Recipe Modal -->
+    <div id="modal-edit" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-md max-h-[90dvh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden animate-slide-up">
+        <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between">
+          <h3 id="edit-modal-title" class="text-base font-bold text-stone-900">Edit Recipe</h3>
+          <button onclick="closeModal('modal-edit')" class="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-500 font-bold">✕</button>
+        </div>
+        <form id="form-edit-recipe" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <input type="hidden" id="edit-id" />
+          <div>
+            <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Title</label>
+            <input id="edit-title" type="text" required class="w-full rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Prep</label>
+              <input id="edit-prep" type="text" placeholder="10m" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Cook</label>
+              <input id="edit-cook" type="text" placeholder="15m" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Servings</label>
+              <input id="edit-servings" type="number" min="1" value="4" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-stone-400 uppercase mb-1">Cals</label>
+              <input id="edit-cals" type="number" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-2 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-stone-400 uppercase mb-1">Protein</label>
+              <input id="edit-protein" type="text" placeholder="32g" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-2 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-stone-400 uppercase mb-1">Carbs</label>
+              <input id="edit-carbs" type="text" placeholder="3g" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-2 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-stone-400 uppercase mb-1">Fat</label>
+              <input id="edit-fat" type="text" placeholder="22g" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-2 py-2 text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Tags (comma separated)</label>
+            <input id="edit-tags" type="text" placeholder="Keto, Low-Carb, Beef, Quick" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Ingredients (one per line: qty unit item | Aisle)</label>
+            <textarea id="edit-ingredients" rows="4" placeholder="1.5 lb sirloin steak | Meat & Poultry" class="w-full rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-xs font-mono"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-stone-400 uppercase mb-1">Instructions (one step per line)</label>
+            <textarea id="edit-steps" rows="4" placeholder="Pat steak dry and cut into cubes." class="w-full rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-xs"></textarea>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-2xl bg-coral-500 text-white font-bold text-sm active:scale-[0.98] transition">Save Recipe</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Settings / Backup Modal -->
+    <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+      <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 animate-slide-up">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-stone-900">Settings & Backup</h3>
+          <button onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center text-stone-500 font-bold">✕</button>
+        </div>
+
+        <!-- Optional Gemini API Key -->
+        <div class="space-y-1.5">
+          <label for="input-api-key" class="block text-[11px] font-bold uppercase tracking-wider text-stone-400">Optional Gemini API Key (For AI Extraction)</label>
+          <div class="flex items-center gap-2">
+            <input id="input-api-key" type="password" placeholder="AIza..." class="flex-1 rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral-500/40" />
+            <button id="btn-save-api-key" class="px-3.5 py-2 rounded-xl bg-coral-500 text-white text-xs font-bold active:scale-95 transition">Save</button>
+          </div>
+          <p class="text-[11px] text-stone-400 leading-snug">
+            Stored only on your iPhone. Without a key, ReciVault uses the built-in <strong>Local Smart Parser</strong> to extract your exact pasted recipe text offline.
+          </p>
+        </div>
+
+        <p class="text-xs text-stone-500 leading-relaxed">
+          All your recipes, meal plans, and groceries are saved locally on your iPhone. Export a JSON backup anytime.
+        </p>
+
+        <div class="space-y-2">
+          <button id="btn-export-json" class="w-full py-3 rounded-2xl bg-stone-900 text-white font-bold text-sm active:scale-[0.98] transition">
+            Copy JSON Backup to Clipboard
+          </button>
+          <label class="block w-full py-3 rounded-2xl bg-stone-100 text-stone-800 font-bold text-sm text-center cursor-pointer active:scale-[0.98] transition">
+            Import JSON Backup File
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="border-t border-stone-200 pt-3">
+          <button id="btn-reset-demo" class="w-full py-2.5 rounded-2xl bg-red-50 text-red-600 font-semibold text-xs active:scale-[0.98] transition">
+            Restore Sample Recipes
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-stone-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl transition-opacity"></div>
+
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. CONSTANTS & SAMPLE RECIPES
+    // ============================================================
+    const STORAGE_KEY = 'recivault_v1_state';
+    const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const SLOTS = ['Breakfast', 'Lunch', 'Dinner'];
+    const FILTERS = ['All', 'Rated', 'Keto', 'Low-Carb', 'Beef', 'Pork', 'Chicken', 'Quick'];
+    const AISLES = ['Produce', 'Meat & Poultry', 'Dairy & Eggs', 'Pantry & Oils', 'Spices & Seasonings', 'Other'];
+
+    const SAMPLE_RECIPES = [
+      {
+        id: 'sample-steak-bites',
+        title: 'Crispy Garlic Butter Steak Bites',
+        sourcePlatform: 'Instagram',
+        sourceUrl: '',
+        prepTime: '10m',
+        cookTime: '8m',
+        servings: 4,
+        macros: { calories: 420, protein: '38g', netCarbs: '2g', fat: '28g' },
+        tags: ['Keto', 'Low-Carb', 'Beef', 'Quick'],
+        favorite: true,
+        rating: null,
+        lastCooked: null,
+        cookNotes: '',
+        ingredients: [
+          { qty: 1.5, unit: 'lb', item: 'sirloin steak, cubed', aisle: 'Meat & Poultry' },
+          { qty: 3, unit: 'tbsp', item: 'unsalted butter', aisle: 'Dairy & Eggs' },
+          { qty: 4, unit: 'cloves', item: 'garlic, minced', aisle: 'Produce' },
+          { qty: 1, unit: 'tbsp', item: 'olive oil', aisle: 'Pantry & Oils' },
+          { qty: 2, unit: 'tbsp', item: 'fresh parsley, chopped', aisle: 'Produce' },
+          { qty: 1, unit: 'tsp', item: 'salt', aisle: 'Spices & Seasonings' },
+          { qty: 0.5, unit: 'tsp', item: 'black pepper', aisle: 'Spices & Seasonings' }
+        ],
+        steps: [
+          'Pat steak cubes completely dry with paper towels and season generously with salt and black pepper.',
+          'Heat olive oil in a cast-iron skillet over high heat until shimmering.',
+          'Add steak bites in a single layer and sear undisturbed for 2 minutes per side until a deep crust forms.',
+          'Reduce heat to medium, add butter and minced garlic, and toss for 60 seconds until fragrant and glossy.',
+          'Remove from heat, garnish with fresh parsley, and serve immediately.'
+        ]
+      },
+      {
+        id: 'sample-pernil-pork',
+        title: 'Puerto Rican Pernil-Style Pulled Pork',
+        sourcePlatform: 'YouTube',
+        sourceUrl: '',
+        prepTime: '15m',
+        cookTime: '4h',
+        servings: 8,
+        macros: { calories: 380, protein: '34g', netCarbs: '1g', fat: '26g' },
+        tags: ['Keto', 'Low-Carb', 'Pork'],
+        favorite: true,
+        rating: null,
+        lastCooked: null,
+        cookNotes: '',
+        ingredients: [
+          { qty: 4, unit: 'lb', item: 'pork shoulder', aisle: 'Meat & Poultry' },
+          { qty: 6, unit: 'cloves', item: 'garlic, mashed', aisle: 'Produce' },
+          { qty: 2, unit: 'tbsp', item: 'olive oil', aisle: 'Pantry & Oils' },
+          { qty: 1, unit: 'tbsp', item: 'dried oregano', aisle: 'Spices & Seasonings' },
+          { qty: 1, unit: 'tbsp', item: 'adobo seasoning', aisle: 'Spices & Seasonings' },
+          { qty: 2, unit: 'tsp', item: 'ground cumin', aisle: 'Spices & Seasonings' },
+          { qty: 1, unit: 'tbsp', item: 'white vinegar', aisle: 'Pantry & Oils' }
+        ],
+        steps: [
+          'Mash garlic with oregano, cumin, adobo, olive oil, and vinegar to form a fragrant paste.',
+          'Cut small slits all over the pork shoulder and rub the paste deeply into the meat.',
+          'Marinate overnight or at least 2 hours in the refrigerator.',
+          'Roast covered at 325°F (165°C) for 3.5 hours until fork-tender.',
+          'Uncover and broil or roast at 425°F for 25–30 minutes until skin is crisp, then shred.'
+        ]
+      },
+      {
+        id: 'sample-sesame-chicken',
+        title: 'Asian Sesame Chicken Bowls',
+        sourcePlatform: 'TikTok',
+        sourceUrl: '',
+        prepTime: '10m',
+        cookTime: '15m',
+        servings: 4,
+        macros: { calories: 390, protein: '35g', netCarbs: '6g', fat: '24g' },
+        tags: ['Keto', 'Low-Carb', 'Chicken', 'Quick'],
+        favorite: true,
+        rating: null,
+        lastCooked: null,
+        cookNotes: '',
+        ingredients: [
+          { qty: 1.5, unit: 'lb', item: 'chicken thighs, diced', aisle: 'Meat & Poultry' },
+          { qty: 3, unit: 'tbsp', item: 'soy sauce or coconut aminos', aisle: 'Spices & Seasonings' },
+          { qty: 1, unit: 'tbsp', item: 'toasted sesame oil', aisle: 'Pantry & Oils' },
+          { qty: 1, unit: 'tbsp', item: 'fresh ginger, grated', aisle: 'Produce' },
+          { qty: 3, unit: 'cloves', item: 'garlic, minced', aisle: 'Produce' },
+          { qty: 4, unit: 'cups', item: 'cauliflower rice', aisle: 'Produce' },
+          { qty: 2, unit: 'stalks', item: 'scallions, sliced', aisle: 'Produce' }
+        ],
+        steps: [
+          'Heat toasted sesame oil in a large skillet over medium-high heat.',
+          'Add diced chicken thighs and cook 6–7 minutes until golden brown and cooked through.',
+          'Stir in garlic, ginger, and soy sauce; simmer 2 minutes until sticky and coated.',
+          'Sauté cauliflower rice separately with a pinch of salt for 4 minutes.',
+          'Divide cauliflower rice into bowls, top with sesame chicken, and garnish with scallions.'
+        ]
+      }
+    ];
+
+    // ============================================================
+    // 2. GLOBAL STATE & PERSISTENCE
+    // ============================================================
+    let state = {
+      recipes: [],
+      mealPlan: {},
+      groceries: [],
+      activeTab: 'import',
+      activeFilter: 'All',
+      sortBy: 'newest',
+      searchQuery: '',
+      selectedDay: 'Monday',
+      geminiApiKey: ''
+    };
+
+    let currentExtracted = null;
+    let pickerTarget = null;
+    let toastTimer = null;
+
+    function createEmptyMealPlan() {
+      const mp = {};
+      DAYS.forEach(d => { mp[d] = {}; });
+      return mp;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            recipes: Array.isArray(parsed.recipes) ? parsed.recipes : JSON.parse(JSON.stringify(SAMPLE_RECIPES)),
+            mealPlan: parsed.mealPlan && typeof parsed.mealPlan === 'object' ? parsed.mealPlan : createEmptyMealPlan(),
+            groceries: Array.isArray(parsed.groceries) ? parsed.groceries : [],
+            activeTab: parsed.activeTab || 'import',
+            activeFilter: 'All',
+            sortBy: parsed.sortBy || 'newest',
+            searchQuery: '',
+            selectedDay: DAYS.includes(parsed.selectedDay) ? parsed.selectedDay : 'Monday',
+            geminiApiKey: parsed.geminiApiKey || ''
+          };
+          DAYS.forEach(d => {
+            if (!state.mealPlan[d] || typeof state.mealPlan[d] !== 'object') {
+              state.mealPlan[d] = {};
+            }
+          });
+          return;
+        }
+      } catch (e) {
+        // Ignore corrupted storage and initialize defaults
+      }
+      state.recipes = JSON.parse(JSON.stringify(SAMPLE_RECIPES));
+      state.mealPlan = createEmptyMealPlan();
+      state.groceries = [];
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          recipes: state.recipes,
+          mealPlan: state.mealPlan,
+          groceries: state.groceries,
+          activeTab: state.activeTab,
+          sortBy: state.sortBy,
+          selectedDay: state.selectedDay,
+          geminiApiKey: state.geminiApiKey
+        }));
+      } catch (e) {
+        // Storage quota exceeded or blocked
+      }
+      updateBadges();
+    }
+
+    // ============================================================
+    // 3. NAVIGATION, MODALS, BADGES & TOAST
+    // ============================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const subtitles = {
+        import: 'AI Recipe Extractor',
+        favorites: 'Saved Recipes',
+        mealplan: 'Weekly Meal Plan',
+        groceries: 'Smart Grocery List'
+      };
+      const subEl = document.getElementById('header-subtitle');
+      if (subEl) subEl.textContent = subtitles[tabName] || 'ReciVault';
+
+      ['import', 'favorites', 'mealplan', 'groceries'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-coral-600', isActive);
+        btn.classList.toggle('bg-coral-50', isActive);
+        btn.classList.toggle('text-stone-400', !isActive);
+      });
+
+      if (tabName === 'favorites') renderFavorites();
+      if (tabName === 'mealplan') renderMealPlan();
+      if (tabName === 'groceries') renderGroceries();
+      const main = document.getElementById('main-content');
+      if (main) main.scrollTop = 0;
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+
+    function updateBadges() {
+      const badge = document.getElementById('grocery-badge');
+      if (!badge) return;
+      const unchecked = (state.groceries || []).filter(g => !g.checked).length;
+      if (unchecked > 0) {
+        badge.textContent = unchecked > 99 ? '99+' : String(unchecked);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2400);
+    }
+
+    // ============================================================
+    // 4. MULTI-LAYER URL FETCHER + DUAL EXTRACTION ENGINE
+    // ============================================================
+    let activeExtractController = null;
+    let extractRunId = 0;
+
+    function setLoadingStatus(title, sub) {
+      const t = document.getElementById('extract-loading-title');
+      const s = document.getElementById('extract-loading-sub');
+      if (t) t.textContent = title;
+      if (s && sub !== undefined) s.textContent = sub;
+    }
+
+    function cancelExtraction() {
+      extractRunId++;
+      if (activeExtractController) {
+        try { activeExtractController.abort(); } catch (e) {}
+        activeExtractController = null;
+      }
+      document.getElementById('extract-loading').classList.add('hidden');
+      document.getElementById('btn-extract').disabled = false;
+      showImportNotice('Extraction cancelled. You can edit the link or try again anytime.', 'amber');
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 4000, parentSignal = null) {
+      const controller = new AbortController();
+      const onParentAbort = () => controller.abort();
+      if (parentSignal) {
+        if (parentSignal.aborted) throw new Error('Cancelled');
+        parentSignal.addEventListener('abort', onParentAbort, { once: true });
+      }
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        clearTimeout(id);
+        return res;
+      } catch (e) {
+        clearTimeout(id);
+        throw e;
+      } finally {
+        if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort);
+      }
+    }
+
+    async function fetchHtmlViaProxies(targetUrl, parentSignal = null) {
+      const proxies = [
+        u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+        u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+      ];
+      try {
+        return await Promise.any(
+          proxies.map(async makeUrl => {
+            const res = await fetchWithTimeout(makeUrl(targetUrl), {}, 4000, parentSignal);
+            if (!res || !res.ok) throw new Error('Proxy response not ok');
+            const text = await res.text();
+            if (!text || text.length < 200) throw new Error('Empty proxy body');
+            return text;
+          })
+        );
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function parseIsoDuration(iso) {
+      if (!iso || typeof iso !== 'string') return '';
+      const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?/i);
+      if (!m) return iso;
+      const h = m[1] ? `${m[1]}h ` : '';
+      const min = m[2] ? `${m[2]}m` : '';
+      return (h + min).trim() || iso;
+    }
+
+    function extractJsonLdRecipe(doc, urlInput, platform) {
+      const scripts = doc.querySelectorAll('script[type="application/ld+json"]');
+      for (const sc of scripts) {
+        try {
+          const raw = JSON.parse(sc.textContent);
+          const candidates = Array.isArray(raw)
+            ? raw
+            : raw['@graph']
+              ? raw['@graph']
+              : [raw];
+
+          const recipeObj = candidates.find(item => {
+            if (!item || !item['@type']) return false;
+            const types = Array.isArray(item['@type']) ? item['@type'] : [item['@type']];
+            return types.some(t => String(t).toLowerCase() === 'recipe');
+          });
+
+          if (!recipeObj) continue;
+
+          const title = recipeObj.name || 'Imported Recipe';
+          const prepTime = parseIsoDuration(recipeObj.prepTime) || '10m';
+          const cookTime = parseIsoDuration(recipeObj.cookTime) || '15m';
+          let servings = 4;
+          if (recipeObj.recipeYield) {
+            const yStr = Array.isArray(recipeObj.recipeYield) ? recipeObj.recipeYield[0] : String(recipeObj.recipeYield);
+            const yNum = parseInt(yStr, 10);
+            if (!isNaN(yNum) && yNum > 0) servings = yNum;
+          }
+
+          let image = '';
+          if (typeof recipeObj.image === 'string') image = recipeObj.image;
+          else if (Array.isArray(recipeObj.image) && recipeObj.image[0]) {
+            image = typeof recipeObj.image[0] === 'string' ? recipeObj.image[0] : (recipeObj.image[0].url || '');
+          } else if (recipeObj.image && recipeObj.image.url) image = recipeObj.image.url;
+
+          const unitPattern = /^(cups?|tbsps?|tablespoons?|tsps?|teaspoons?|lbs?|pounds?|oz|ounces?|g|grams?|kg|ml|l|cloves?|slices?|pieces?|cans?|pinch(?:es)?|dash(?:es)?|stalks?|heads?|bunches?|sprigs?|packages?|pkgs?|bags?|boxes?)\b/i;
+          const ingredients = (recipeObj.recipeIngredient || []).map(line => {
+            const clean = String(line).trim();
+            const match = clean.match(/^((?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½⅓⅔¼¾⅛]))\s*(.*)$/);
+            let qty = 1;
+            let rest = clean;
+            if (match) {
+              qty = parseFractionOrNumber(match[1]);
+              rest = match[2].trim();
+            }
+            let unit = '';
+            let item = rest;
+            const uMatch = rest.match(unitPattern);
+            if (uMatch) {
+              unit = uMatch[1];
+              item = rest.slice(uMatch[0].length).replace(/^of\s+/i, '').trim();
+            }
+            return { qty: Number(qty.toFixed(2)), unit, item: item || clean, aisle: autoAssignAisle(item || clean) };
+          });
+
+          const rawSteps = recipeObj.recipeInstructions || [];
+          const steps = [];
+          const pushStep = st => {
+            if (!st) return;
+            if (typeof st === 'string') steps.push(st.trim());
+            else if (st.text) steps.push(String(st.text).trim());
+            else if (Array.isArray(st.itemListElement)) st.itemListElement.forEach(pushStep);
+          };
+          if (Array.isArray(rawSteps)) rawSteps.forEach(pushStep);
+          else if (typeof rawSteps === 'string') steps.push(...rawSteps.split(/\n+/).map(s => s.trim()).filter(Boolean));
+
+          const nut = recipeObj.nutrition || {};
+          const macros = {
+            calories: parseInt(String(nut.calories || '0'), 10) || 0,
+            protein: nut.proteinContent ? String(nut.proteinContent) : '—',
+            netCarbs: nut.carbohydrateContent ? String(nut.carbohydrateContent) : '—',
+            fat: nut.fatContent ? String(nut.fatContent) : '—'
+          };
+
+          return {
+            id: 'rec-' + Date.now(),
+            title,
+            sourcePlatform: platform,
+            sourceUrl: urlInput,
+            thumbnail: image,
+            extractionMode: 'Schema.org Recipe (Exact)',
+            prepTime,
+            cookTime,
+            servings,
+            macros,
+            tags: ['Imported', platform],
+            favorite: true,
+            ingredients: ingredients.length ? ingredients : [{ qty: 1, unit: '', item: 'Review & add ingredients in Edit', aisle: 'Other' }],
+            steps: steps.length ? steps : ['Review & add steps in Edit']
+          };
+        } catch (e) {
+          // Continue checking other script tags
+        }
+      }
+      return null;
+    }
+
+    async function fetchMetadataFromUrl(urlInput, platform, parentSignal = null) {
+      const meta = { title: '', description: '', thumbnail: '', author: '', schemaRecipe: null };
+
+      // 1. YouTube oEmbed + HTML description (parallel, strict 4s timeout)
+      if (platform === 'YouTube') {
+        setLoadingStatus('Fetching YouTube metadata...', 'Checking title, thumbnail & description');
+        const [oeRes, htmlRes] = await Promise.allSettled([
+          fetchWithTimeout(`https://www.youtube.com/oembed?url=${encodeURIComponent(urlInput)}&format=json`, {}, 4000, parentSignal)
+            .then(r => (r.ok ? r.json() : null)),
+          fetchHtmlViaProxies(urlInput, parentSignal)
+        ]);
+
+        if (oeRes.status === 'fulfilled' && oeRes.value) {
+          meta.title = oeRes.value.title || '';
+          meta.author = oeRes.value.author_name || '';
+          meta.thumbnail = oeRes.value.thumbnail_url || '';
+        }
+
+        if (htmlRes.status === 'fulfilled' && htmlRes.value) {
+          const html = htmlRes.value;
+          const shortDescMatch = html.match(/"shortDescription"\s*:\s*"((?:\\.|[^"\\])*)"/);
+          if (shortDescMatch) {
+            try {
+              meta.description = JSON.parse(`"${shortDescMatch[1]}"`);
+            } catch {
+              meta.description = shortDescMatch[1].replace(/\\n/g, '\n');
+            }
+          }
+          if (!meta.description) {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const mDesc = doc.querySelector('meta[property="og:description"], meta[name="description"]');
+            if (mDesc) meta.description = mDesc.getAttribute('content') || '';
+          }
+        }
+        return meta;
+      }
+
+      // 2. TikTok oEmbed (strict 4s timeout)
+      if (platform === 'TikTok') {
+        setLoadingStatus('Fetching TikTok metadata...', 'Reading video caption & thumbnail');
+        try {
+          const oe = await fetchWithTimeout(`https://www.tiktok.com/oembed?url=${encodeURIComponent(urlInput)}`, {}, 4000, parentSignal);
+          if (oe.ok) {
+            const j = await oe.json();
+            meta.title = j.title || '';
+            meta.author = j.author_name || '';
+            meta.thumbnail = j.thumbnail_url || '';
+            meta.description = j.title || '';
+          }
+        } catch (e) {}
+        return meta;
+      }
+
+      // 3. Instagram / Facebook / General Recipe URLs via parallel CORS proxies (4s max)
+      setLoadingStatus(`Fetching ${platform} metadata...`, 'Checking for structured recipe data');
+      const html = await fetchHtmlViaProxies(urlInput, parentSignal);
+      if (html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const schema = extractJsonLdRecipe(doc, urlInput, platform);
+        if (schema) {
+          meta.schemaRecipe = schema;
+          meta.title = schema.title;
+          meta.thumbnail = schema.thumbnail || '';
+          return meta;
+        }
+        const ogTitle = doc.querySelector('meta[property="og:title"]')?.getAttribute('content') || doc.title || '';
+        const ogDesc = doc.querySelector('meta[property="og:description"], meta[name="description"]')?.getAttribute('content') || '';
+        const ogImg = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+        meta.title = ogTitle.trim();
+        meta.description = ogDesc.trim();
+        meta.thumbnail = ogImg.trim();
+      }
+      return meta;
+    }
+
+    function detectPlatform(url) {
+      if (!url) return 'Custom';
+      const u = url.toLowerCase();
+      if (u.includes('instagram.com')) return 'Instagram';
+      if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YouTube';
+      if (u.includes('facebook.com') || u.includes('fb.watch')) return 'Facebook';
+      if (u.includes('tiktok.com')) return 'TikTok';
+      return 'Web';
+    }
+
+    function platformBadgeClass(platform) {
+      switch (platform) {
+        case 'Instagram': return 'bg-pink-50 text-pink-600 border-pink-100';
+        case 'YouTube': return 'bg-red-50 text-red-600 border-red-100';
+        case 'Facebook': return 'bg-blue-50 text-blue-600 border-blue-100';
+        case 'TikTok': return 'bg-stone-100 text-stone-800 border-stone-200';
+        default: return 'bg-coral-50 text-coral-600 border-coral-100';
+      }
+    }
+
+    function showImportNotice(message, type = 'amber') {
+      const el = document.getElementById('import-notice');
+      if (!el) return;
+      el.className = 'rounded-2xl p-3 text-xs leading-relaxed border ' + (
+        type === 'red'
+          ? 'bg-red-50 border-red-200 text-red-800'
+          : type === 'emerald'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          : 'bg-amber-50 border-amber-200 text-amber-800'
+      );
+      el.innerHTML = message;
+      el.classList.remove('hidden');
+    }
+
+    function hideImportNotice() {
+      const el = document.getElementById('import-notice');
+      if (el) el.classList.add('hidden');
+    }
+
+    function autoAssignAisle(itemText) {
+      const s = itemText.toLowerCase();
+      if (/(chicken|beef|steak|pork|turkey|bacon|sausage|ground|ham|lamb|sirloin|ribeye|thigh|breast|wing)/.test(s)) return 'Meat & Poultry';
+      if (/(butter|cheese|cream|milk|egg|yogurt|mozzarella|parmesan|cheddar|sour cream|ghee)/.test(s)) return 'Dairy & Eggs';
+      if (/(garlic|onion|scallion|parsley|cilantro|ginger|lemon|lime|avocado|pepper|tomato|spinach|lettuce|broccoli|cauliflower|zucchini|mushroom|carrot|celery|cucumber|basil|thyme|rosemary|jalapeno|cabbage|herb)/.test(s)) return 'Produce';
+      if (/(salt|pepper|paprika|cumin|oregano|chili|cinnamon|nutmeg|curry|turmeric|seasoning|spice|garlic powder|onion powder|soy sauce|vinegar|sesame|mustard|mayo|hot sauce|sriracha|worcestershire)/.test(s)) return 'Spices & Seasonings';
+      if (/(oil|olive|flour|almond flour|sugar|sweetener|broth|stock|baking|vanilla|coconut|nut|seed|pasta|rice|bean|sauce|paste|honey|maple)/.test(s)) return 'Pantry & Oils';
+      return 'Other';
+    }
+
+    function parseFractionOrNumber(str) {
+      if (!str) return 1;
+      const s = str.trim()
+        .replace('½', '0.5').replace('⅓', '0.33').replace('⅔', '0.67')
+        .replace('¼', '0.25').replace('¾', '0.75').replace('⅛', '0.125');
+      if (s.includes('/')) {
+        const parts = s.split(' ');
+        if (parts.length === 2 && parts[1].includes('/')) {
+          const [num, den] = parts[1].split('/').map(Number);
+          return (Number(parts[0]) || 0) + (den ? num / den : 0);
+        }
+        const [num, den] = s.split('/').map(Number);
+        return den ? num / den : 1;
+      }
+      return parseFloat(s) || 1;
+    }
+
+    // 100% Offline Smart Local Recipe Parser
+    function parseRecipeLocally(rawText, urlInput, platform) {
+      const lines = rawText
+        .replace(/\r/g, '')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean);
+
+      // Extract meta info (prep, cook, servings)
+      let prepTime = '10m';
+      let cookTime = '15m';
+      let servings = 4;
+      const fullLower = rawText.toLowerCase();
+
+      const prepMatch = fullLower.match(/prep(?:\s*time)?\s*[:\-]?\s*(\d+\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|m|h))/i);
+      if (prepMatch) prepTime = prepMatch[1].replace(/\s+/g, '');
+
+      const cookMatch = fullLower.match(/cook(?:\s*time)?\s*[:\-]?\s*(\d+\s*(?:min|mins|minute|minutes|hr|hrs|hour|hours|m|h))/i);
+      if (cookMatch) cookTime = cookMatch[1].replace(/\s+/g, '');
+
+      const servMatch = fullLower.match(/(?:serves|servings|yield)\s*[:\-]?\s*(\d+)/i);
+      if (servMatch) servings = parseInt(servMatch[1], 10) || 4;
+
+      // Detect Title
+      let title = '';
+      const headingRegex = /^(ingredients|what you need|you'?ll need|for the|instructions|directions|steps|method|preparation|how to make|prep:|cook:|serves:|servings:)/i;
+      for (const line of lines) {
+        const cleaned = line
+          .replace(/^#+\s*/, '')
+          .replace(/^recipe\s*[:\-]\s*/i, '')
+          .replace(/#\w+/g, '')
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+          .trim();
+        if (!cleaned) continue;
+        if (headingRegex.test(cleaned)) break;
+        if (cleaned.length >= 3 && cleaned.length <= 90) {
+          title = cleaned;
+          break;
+        }
+      }
+      if (!title) title = 'Imported Recipe';
+
+      // Split into Ingredients and Steps sections
+      let section = 'intro';
+      const rawIngredients = [];
+      const rawSteps = [];
+
+      const ingHeader = /^(ingredients|what you(?:'ll)? need|shopping list)\s*:?$/i;
+      const stepHeader = /^(instructions|directions|steps|method|preparation|how to make it)\s*:?$/i;
+
+      for (const line of lines) {
+        const cleanCheck = line.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}:*#]/gu, '').trim();
+        if (ingHeader.test(cleanCheck)) {
+          section = 'ingredients';
+          continue;
+        }
+        if (stepHeader.test(cleanCheck)) {
+          section = 'steps';
+          continue;
+        }
+        if (line.toLowerCase().startsWith('#')) continue; // skip hashtags
+        if (/^(prep|cook|total|servings|serves|yield)\b/i.test(cleanCheck) && cleanCheck.length < 35) continue;
+
+        if (section === 'ingredients') {
+          rawIngredients.push(line.replace(/^[-•*▪▫]\s*/, '').trim());
+        } else if (section === 'steps') {
+          rawSteps.push(line.replace(/^(?:step\s*\d+[:.)\-]?|\d+[.)\-]|[-•*])\s*/i, '').trim());
+        } else {
+          // Heuristic when no explicit headings exist
+          if (/^[\d½⅓⅔¼¾⅛]/.test(line) && /(cup|tbsp|tsp|lb|lbs|oz|g|kg|ml|clove|slice|piece|can|pinch|dash|tablespoon|teaspoon|pound)/i.test(line)) {
+            rawIngredients.push(line.replace(/^[-•*]\s*/, '').trim());
+          } else if (line !== title && line.length > 25) {
+            rawSteps.push(line.replace(/^(?:step\s*\d+[:.)\-]?|\d+[.)\-]|[-•*])\s*/i, '').trim());
+          }
+        }
+      }
+
+      // Parse each ingredient line into {qty, unit, item, aisle}
+      const unitPattern = /^(cups?|tbsps?|tablespoons?|tsps?|teaspoons?|lbs?|pounds?|oz|ounces?|g|grams?|kg|ml|l|cloves?|slices?|pieces?|cans?|pinch(?:es)?|dash(?:es)?|stalks?|heads?|bunches?|sprigs?|packages?|pkgs?|bags?|boxes?)\b/i;
+
+      const ingredients = rawIngredients.map(line => {
+        const match = line.match(/^((?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½⅓⅔¼¾⅛]))\s*(.*)$/);
+        let qty = 1;
+        let rest = line;
+        if (match) {
+          qty = parseFractionOrNumber(match[1]);
+          rest = match[2].trim();
+        }
+        let unit = '';
+        let item = rest;
+        const unitMatch = rest.match(unitPattern);
+        if (unitMatch) {
+          unit = unitMatch[1];
+          item = rest.slice(unitMatch[0].length).replace(/^of\s+/i, '').trim();
+        }
+        if (!item) item = line;
+        return {
+          qty: Number(qty.toFixed(2)),
+          unit,
+          item,
+          aisle: autoAssignAisle(item)
+        };
+      });
+
+      const steps = rawSteps.filter(Boolean);
+
+      return {
+        id: 'rec-' + Date.now(),
+        title,
+        sourcePlatform: platform,
+        sourceUrl: urlInput,
+        extractionMode: 'Local Smart Parser',
+        prepTime,
+        cookTime,
+        servings,
+        macros: { calories: 0, protein: '—', netCarbs: '—', fat: '—' },
+        tags: ['Imported', platform],
+        favorite: true,
+        ingredients: ingredients.length ? ingredients : [{ qty: 1, unit: '', item: 'Review & add ingredients in Edit', aisle: 'Other' }],
+        steps: steps.length ? steps : ['Review & add steps in Edit']
+      };
+    }
+
+    async function fetchWithBackoff(url, options, retries = 2, delay = 900) {
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(url, options);
+          if (res.ok) return res;
+          if (res.status === 429 && i < retries - 1) {
+            await new Promise(r => setTimeout(r, delay * Math.pow(2, i)));
+            continue;
+          }
+          throw new Error(`HTTP ${res.status}`);
+        } catch (err) {
+          if (i === retries - 1) throw err;
+          await new Promise(r => setTimeout(r, delay * Math.pow(2, i)));
+        }
+      }
+    }
+
+    async function extractRecipeWithAI() {
+      const urlInput = document.getElementById('import-url').value.trim();
+      hideImportNotice();
+
+      if (!urlInput) {
+        showImportNotice('Please paste a recipe or social media link first.', 'amber');
+        return;
+      }
+
+      const detected = detectPlatform(urlInput);
+      const myRunId = ++extractRunId;
+      if (activeExtractController) {
+        try { activeExtractController.abort(); } catch (e) {}
+      }
+      activeExtractController = new AbortController();
+      const signal = activeExtractController.signal;
+
+      document.getElementById('extract-loading').classList.remove('hidden');
+      document.getElementById('extract-result').classList.add('hidden');
+      document.getElementById('btn-extract').disabled = true;
+
+      const isStale = () => myRunId !== extractRunId || signal.aborted;
+
+      try {
+        let fetchedMeta = { title: '', description: '', thumbnail: '', author: '', schemaRecipe: null };
+        let combinedText = '';
+
+        // Layer 1: Non-blocking parallel metadata fetch (max ~4s)
+        if (urlInput) {
+          try {
+            fetchedMeta = await fetchMetadataFromUrl(urlInput, detected, signal);
+          } catch (e) {
+            if (isStale()) return;
+          }
+          if (isStale()) return;
+
+          if (fetchedMeta.schemaRecipe) {
+            currentExtracted = fetchedMeta.schemaRecipe;
+            renderExtractedCard(currentExtracted);
+            showImportNotice(
+              `Extracted exact <strong>Schema.org Recipe</strong> data directly from this ${detected} page!`,
+              'emerald'
+            );
+            showToast('Exact recipe extracted!');
+            return;
+          }
+
+          combinedText = [
+            fetchedMeta.title ? fetchedMeta.title : '',
+            fetchedMeta.description ? fetchedMeta.description : ''
+          ].filter(Boolean).join('\n\n');
+        }
+
+        // Layer 2: Gemini AI Extraction (with Google Search grounding for URL-only links)
+        const apiKey = (state.geminiApiKey || '').trim();
+        const canTryGemini = Boolean(apiKey || urlInput);
+
+        if (canTryGemini) {
+          setLoadingStatus('Running AI extraction...', 'Structuring ingredients, aisles & cooking steps');
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+          const prompt = `Extract ONLY the exact recipe associated with the link and/or text below. Do NOT substitute an unrelated sample recipe like steak bites unless the link/text is actually about steak bites. If only a URL is available, use search grounding to look up its real title, ingredients, and steps.
+Platform: ${detected}
+URL: ${urlInput || 'None'}
+Metadata / Caption / Text:
+${combinedText || '(No text retrieved due to login wall — rely strictly on the URL and search results)'}`;
+
+          const payload = {
+            contents: [{ parts: [{ text: prompt }] }],
+            ...(urlInput && !combinedText ? { tools: [{ google_search: {} }] } : {}),
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  title: { type: 'STRING' },
+                  prepTime: { type: 'STRING' },
+                  cookTime: { type: 'STRING' },
+                  servings: { type: 'NUMBER' },
+                  macros: {
+                    type: 'OBJECT',
+                    properties: {
+                      calories: { type: 'NUMBER' },
+                      protein: { type: 'STRING' },
+                      netCarbs: { type: 'STRING' },
+                      fat: { type: 'STRING' }
+                    }
+                  },
+                  tags: { type: 'ARRAY', items: { type: 'STRING' } },
+                  ingredients: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        qty: { type: 'NUMBER' },
+                        unit: { type: 'STRING' },
+                        item: { type: 'STRING' },
+                        aisle: {
+                          type: 'STRING',
+                          enum: ['Produce', 'Meat & Poultry', 'Dairy & Eggs', 'Pantry & Oils', 'Spices & Seasonings', 'Other']
+                        }
+                      }
+                    }
+                  },
+                  steps: { type: 'ARRAY', items: { type: 'STRING' } }
+                },
+                required: ['title', 'prepTime', 'cookTime', 'servings', 'macros', 'ingredients', 'steps']
+              }
+            }
+          };
+
+          try {
+            const response = await fetchWithTimeout(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }, 6000, signal);
+
+            if (isStale()) return;
+
+            if (response.ok) {
+              const data = await response.json();
+              const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (rawJson) {
+                const parsed = JSON.parse(rawJson);
+                currentExtracted = {
+                  id: 'rec-' + Date.now(),
+                  sourcePlatform: detected,
+                  sourceUrl: urlInput,
+                  thumbnail: fetchedMeta.thumbnail || '',
+                  extractionMode: urlInput && !combinedText ? 'Gemini AI (URL Grounded)' : 'Gemini AI',
+                  favorite: true,
+                  ...parsed,
+                  tags: parsed.tags && parsed.tags.length ? parsed.tags : ['Imported', detected]
+                };
+                renderExtractedCard(currentExtracted);
+                showImportNotice(`Extracted with <strong>${escapeHtml(currentExtracted.extractionMode)}</strong> from your ${detected} link!`, 'emerald');
+                showToast('Recipe extracted with AI!');
+                return;
+              }
+            }
+          } catch (aiErr) {
+            if (isStale()) return;
+            // Fall through cleanly to local parser / saved link card
+          }
+        }
+
+        // Layer 3: Local Smart Parser if we have any fetched or pasted text
+        if (combinedText) {
+          setLoadingStatus('Organizing recipe...', 'Running local smart parser');
+          const parsedLocal = parseRecipeLocally(combinedText, urlInput, detected);
+          if (fetchedMeta.title && (parsedLocal.title === 'Imported Recipe' || parsedLocal.title.length < 4)) {
+            parsedLocal.title = fetchedMeta.title;
+          }
+          if (fetchedMeta.thumbnail) parsedLocal.thumbnail = fetchedMeta.thumbnail;
+          currentExtracted = parsedLocal;
+          renderExtractedCard(currentExtracted);
+          showImportNotice(
+            `Extracted from ${urlInput ? '<strong>fetched link metadata</strong>' : 'your pasted text'} using the <strong>Local Smart Parser</strong>. Tap <strong>Edit</strong> to fine-tune anything.`,
+            'emerald'
+          );
+          showToast('Recipe extracted!');
+          return;
+        }
+
+        // Layer 4: Honest Link Saved Fallback (never silently substitutes Steak Bites)
+        currentExtracted = {
+          id: 'rec-' + Date.now(),
+          title: fetchedMeta.title || `Saved ${detected} Link`,
+          sourcePlatform: detected,
+          sourceUrl: urlInput,
+          thumbnail: fetchedMeta.thumbnail || '',
+          extractionMode: 'Link Saved (Blocked)',
+          prepTime: '10m',
+          cookTime: '15m',
+          servings: 4,
+          macros: { calories: 0, protein: '—', netCarbs: '—', fat: '—' },
+          tags: ['Imported', detected],
+          favorite: true,
+          ingredients: [{ qty: 1, unit: '', item: 'Tap Edit to add ingredients', aisle: 'Other' }],
+          steps: ['Tap Edit to add cooking steps, or add a Gemini API key in Settings for direct URL grounding.']
+        };
+        renderExtractedCard(currentExtracted);
+        showImportNotice(
+          `${detected} blocked automated scraping and AI extraction was unavailable. I saved your link${fetchedMeta.thumbnail ? ' &amp; thumbnail' : ''}—tap <strong>Edit</strong> below to fill in details.`,
+          'amber'
+        );
+      } catch (err) {
+        if (!isStale()) {
+          showImportNotice(
+            `Something went wrong while extracting: <strong>${escapeHtml(err?.message || String(err))}</strong>`,
+            'red'
+          );
+        }
+      } finally {
+        if (myRunId === extractRunId) {
+          document.getElementById('extract-loading').classList.add('hidden');
+          document.getElementById('btn-extract').disabled = false;
+          activeExtractController = null;
+        }
+      }
+    }
+
+    function renderExtractedCard(r) {
+      const box = document.getElementById('extract-result');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="bg-white rounded-3xl p-4 shadow-md border border-coral-200/80 space-y-3 animate-slide-up">
+          ${r.thumbnail ? `<img src="${escapeHtml(r.thumbnail)}" alt="${escapeHtml(r.title)}" onerror="this.style.display='none'" class="w-full h-40 object-cover rounded-2xl border border-stone-100" />` : ''}
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${platformBadgeClass(r.sourcePlatform)}">${r.sourcePlatform}</span>
+                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-100 text-stone-600">${escapeHtml(r.extractionMode || 'Extracted')}</span>
+              </div>
+              <h3 class="text-lg font-extrabold text-stone-900 leading-snug">${escapeHtml(r.title)}</h3>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5 text-center">
+            <div class="bg-stone-50 rounded-2xl p-2"><p class="text-[10px] text-stone-400 font-bold">CALS</p><p class="text-xs font-extrabold">${r.macros?.calories || '—'}</p></div>
+            <div class="bg-stone-50 rounded-2xl p-2"><p class="text-[10px] text-stone-400 font-bold">PRO</p><p class="text-xs font-extrabold">${escapeHtml(r.macros?.protein || '—')}</p></div>
+            <div class="bg-stone-50 rounded-2xl p-2"><p class="text-[10px] text-stone-400 font-bold">CARBS</p><p class="text-xs font-extrabold text-coral-600">${escapeHtml(r.macros?.netCarbs || '—')}</p></div>
+            <div class="bg-stone-50 rounded-2xl p-2"><p class="text-[10px] text-stone-400 font-bold">FAT</p><p class="text-xs font-extrabold">${escapeHtml(r.macros?.fat || '—')}</p></div>
+          </div>
+
+          <div class="text-xs text-stone-600 flex items-center gap-3 font-medium">
+            <span>⏱ Prep: ${escapeHtml(r.prepTime)}</span>
+            <span>🔥 Cook: ${escapeHtml(r.cookTime)}</span>
+            <span>🍽 ${r.servings} srv</span>
+          </div>
+
+          <div class="border-t border-stone-100 pt-2.5">
+            <p class="text-[11px] font-bold uppercase text-stone-400 mb-1.5">${r.ingredients.length} Ingredients</p>
+            <ul class="text-xs text-stone-700 space-y-1 max-h-36 overflow-y-auto">
+              ${r.ingredients.map(i => `<li>• <strong>${formatQty(i.qty)} ${escapeHtml(i.unit || '')}</strong> ${escapeHtml(i.item)}</li>`).join('')}
+            </ul>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button onclick="openEditModal(currentExtracted)" class="py-2.5 rounded-2xl bg-stone-100 text-stone-800 font-bold text-xs active:scale-95 transition">Edit</button>
+            <button onclick="saveExtractedToFavorites()" class="py-2.5 rounded-2xl bg-coral-500 text-white font-bold text-xs shadow-sm active:scale-95 transition">Save Fav</button>
+            <button onclick="saveAndAddToMealPlan()" class="py-2.5 rounded-2xl bg-stone-900 text-white font-bold text-xs active:scale-95 transition">+ Meal Plan</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveExtractedToFavorites() {
+      if (!currentExtracted) return;
+      const existingIdx = state.recipes.findIndex(r => r.id === currentExtracted.id);
+      if (existingIdx >= 0) state.recipes[existingIdx] = currentExtracted;
+      else state.recipes.unshift(currentExtracted);
+      saveState();
+      showToast('Saved to Favorites!');
+      switchTab('favorites');
+    }
+
+    function saveAndAddToMealPlan() {
+      if (!currentExtracted) return;
+      if (!state.recipes.find(r => r.id === currentExtracted.id)) {
+        state.recipes.unshift(currentExtracted);
+        saveState();
+      }
+      state.mealPlan[state.selectedDay]['Dinner'] = currentExtracted.id;
+      saveState();
+      showToast(`Added to ${state.selectedDay} Dinner!`);
+      switchTab('mealplan');
+    }
+
+    // ============================================================
+    // 5. FAVORITES TAB
+    // ============================================================
+    function renderFavorites() {
+      const chipsEl = document.getElementById('filter-chips');
+      chipsEl.innerHTML = FILTERS.map(f => {
+        const active = state.activeFilter === f;
+        return `<button onclick="setFilter('${f}')" class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 border transition ${active ? 'bg-coral-500 text-white border-coral-500 shadow-sm' : 'bg-white text-stone-600 border-stone-200'}">${f}</button>`;
+      }).join('');
+
+      const sortEl = document.getElementById('sort-favorites');
+      if (sortEl) sortEl.value = state.sortBy || 'newest';
+
+      const q = state.searchQuery.toLowerCase();
+      let filtered = state.recipes.filter(r => {
+        const matchesFilter =
+          state.activeFilter === 'All'
+            ? true
+            : state.activeFilter === 'Rated'
+            ? typeof r.rating === 'number' && r.rating >= 1
+            : (r.tags || []).some(t => t.toLowerCase().includes(state.activeFilter.toLowerCase()));
+        const matchesSearch = !q || r.title.toLowerCase().includes(q) || (r.ingredients || []).some(i => i.item.toLowerCase().includes(q));
+        return matchesFilter && matchesSearch;
+      });
+
+      if (state.sortBy === 'highest') {
+        filtered = [...filtered].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+      } else if (state.sortBy === 'recent') {
+        filtered = [...filtered].sort((a, b) => {
+          const tA = a.lastCooked ? new Date(a.lastCooked).getTime() : 0;
+          const tB = b.lastCooked ? new Date(b.lastCooked).getTime() : 0;
+          return tB - tA;
+        });
+      }
+
+      const listEl = document.getElementById('favorites-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-stone-200/70">
+            <p class="text-sm font-bold text-stone-700">No recipes found</p>
+            <p class="text-xs text-stone-400 mt-1">Try another search or import a new recipe.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(r => `
+        <article onclick="openRecipeDetail('${r.id}')" class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/70 active:scale-[0.99] transition cursor-pointer space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${platformBadgeClass(r.sourcePlatform)}">${r.sourcePlatform || 'Custom'}</span>
+                ${r.rating ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">★ ${r.rating}/10</span>` : ''}
+                <span class="text-[11px] font-medium text-stone-400">⏱ ${escapeHtml(r.prepTime)}</span>
+              </div>
+              <h3 class="text-base font-extrabold text-stone-900 leading-snug">${escapeHtml(r.title)}</h3>
+            </div>
+            <button onclick="event.stopPropagation(); toggleFavorite('${r.id}')" class="w-9 h-9 rounded-full bg-stone-50 flex items-center justify-center shrink-0 active:scale-90 transition">
+              <svg class="w-5 h-5 ${r.favorite ? 'text-coral-500 fill-coral-500' : 'text-stone-300'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-1 border-t border-stone-100">
+            <div class="flex items-center gap-2 text-xs font-semibold text-stone-600">
+              <span>${r.macros?.calories || 0} cal</span>
+              <span class="text-stone-300">•</span>
+              <span class="text-coral-600">${escapeHtml(r.macros?.netCarbs || '0g')} net carbs</span>
+            </div>
+            <span class="text-[11px] font-bold text-stone-400">${r.lastCooked ? `Cooked ${escapeHtml(formatShortDate(r.lastCooked))}` : `${r.servings} servings`}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function setFilter(f) {
+      state.activeFilter = f;
+      renderFavorites();
+    }
+
+    function toggleFavorite(id) {
+      const r = state.recipes.find(x => x.id === id);
+      if (r) {
+        r.favorite = !r.favorite;
+        saveState();
+        renderFavorites();
+      }
+    }
+
+    // ============================================================
+    // 6. RECIPE DETAIL MODAL (Scaling, Checkboxes, Cooking Mode)
+    // ============================================================
+    let detailServings = 4;
+    let activeStepIdx = 0;
+    let draftRating = null;
+
+    function openRecipeDetail(id) {
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return;
+      detailServings = r.servings || 4;
+      activeStepIdx = 0;
+      draftRating = typeof r.rating === 'number' ? r.rating : null;
+      renderDetailModal(r);
+      openModal('modal-detail');
+    }
+
+    function renderDetailModal(r) {
+      const scale = detailServings / (r.servings || 1);
+      const container = document.getElementById('modal-detail-content');
+      const ratingButtons = Array.from({ length: 10 }, (_, idx) => {
+        const val = idx + 1;
+        const selected = draftRating === val;
+        return `<button type="button" onclick="selectDraftRating('${r.id}', ${val})" class="h-9 rounded-xl text-xs font-extrabold border transition active:scale-90 ${selected ? 'bg-coral-500 text-white border-coral-500 shadow-sm' : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-coral-50'}">${val}</button>`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="sticky top-0 bg-cream/95 backdrop-blur-md px-4 py-3 border-b border-stone-200/70 flex items-center justify-between z-10">
+          <div class="flex items-center gap-1.5">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${platformBadgeClass(r.sourcePlatform)}">${r.sourcePlatform || 'Custom'}</span>
+            ${r.rating ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">★ ${r.rating}/10</span>` : ''}
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openEditModalById('${r.id}')" class="px-3 py-1 rounded-full bg-white border border-stone-200 text-xs font-bold text-stone-700">Edit</button>
+            <button onclick="closeModal('modal-detail')" class="w-8 h-8 rounded-full bg-stone-200/80 flex items-center justify-center text-stone-700 font-bold">✕</button>
+          </div>
+        </div>
+
+        <div class="p-4 space-y-5">
+          <div>
+            <h2 class="text-xl font-extrabold text-stone-900 leading-tight">${escapeHtml(r.title)}</h2>
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              ${(r.tags || []).map(t => `<span class="px-2 py-0.5 rounded-full bg-coral-50 text-coral-600 text-[10px] font-bold">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          </div>
+
+          <!-- Macros -->
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="bg-white rounded-2xl p-2.5 border border-stone-200/70"><p class="text-[10px] text-stone-400 font-bold">CALS</p><p class="text-sm font-extrabold">${r.macros?.calories || 0}</p></div>
+            <div class="bg-white rounded-2xl p-2.5 border border-stone-200/70"><p class="text-[10px] text-stone-400 font-bold">PRO</p><p class="text-sm font-extrabold">${escapeHtml(r.macros?.protein || '0g')}</p></div>
+            <div class="bg-white rounded-2xl p-2.5 border border-stone-200/70"><p class="text-[10px] text-stone-400 font-bold">CARBS</p><p class="text-sm font-extrabold text-coral-600">${escapeHtml(r.macros?.netCarbs || '0g')}</p></div>
+            <div class="bg-white rounded-2xl p-2.5 border border-stone-200/70"><p class="text-[10px] text-stone-400 font-bold">FAT</p><p class="text-sm font-extrabold">${escapeHtml(r.macros?.fat || '0g')}</p></div>
+          </div>
+
+          <!-- Quick Add to Meal Plan -->
+          <div class="bg-white rounded-2xl p-3 border border-stone-200/70 flex items-center gap-2">
+            <select id="detail-day" class="flex-1 bg-stone-50 rounded-xl px-2.5 py-2 text-xs font-bold border border-stone-200">
+              ${DAYS.map(d => `<option value="${d}" ${d === state.selectedDay ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
+            <select id="detail-slot" class="bg-stone-50 rounded-xl px-2.5 py-2 text-xs font-bold border border-stone-200">
+              ${SLOTS.map(s => `<option value="${s}">${s}</option>`).join('')}
+            </select>
+            <button onclick="addDetailToMealPlan('${r.id}')" class="px-3.5 py-2 rounded-xl bg-coral-500 text-white text-xs font-bold active:scale-95 transition shrink-0">+ Plan</button>
+          </div>
+
+          <!-- Ingredients + Serving Scaler -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-stone-900">Ingredients</h3>
+              <div class="flex items-center gap-2 bg-stone-100 rounded-full px-1.5 py-1">
+                <button onclick="changeDetailServings('${r.id}', -1)" class="w-6 h-6 rounded-full bg-white text-stone-700 font-bold text-xs shadow-xs">−</button>
+                <span class="text-xs font-bold min-w-[48px] text-center">${detailServings} srv</span>
+                <button onclick="changeDetailServings('${r.id}', 1)" class="w-6 h-6 rounded-full bg-white text-stone-700 font-bold text-xs shadow-xs">+</button>
+              </div>
+            </div>
+            <ul class="space-y-2">
+              ${r.ingredients.map(i => `
+                <label class="flex items-start gap-2.5 text-sm text-stone-700 cursor-pointer">
+                  <input type="checkbox" class="mt-1 w-4 h-4 accent-coral-500 rounded shrink-0" />
+                  <span><strong class="text-stone-900">${formatQty(i.qty * scale)} ${escapeHtml(i.unit || '')}</strong> ${escapeHtml(i.item)}</span>
+                </label>
+              `).join('')}
+            </ul>
+          </div>
+
+          <!-- Step-by-Step Cooking Mode -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-stone-900">Cooking Mode</h3>
+              <span class="text-[10px] font-bold text-stone-400">Tap step to focus</span>
+            </div>
+            <div class="space-y-2">
+              ${r.steps.map((s, idx) => `
+                <div onclick="setActiveStep('${r.id}', ${idx})" class="p-3 rounded-2xl border transition cursor-pointer ${idx === activeStepIdx ? 'bg-coral-50 border-coral-300 text-stone-900 shadow-xs' : 'bg-stone-50/70 border-stone-200/50 text-stone-600'}">
+                  <div class="flex items-start gap-2.5">
+                    <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 ${idx === activeStepIdx ? 'bg-coral-500 text-white' : 'bg-stone-200 text-stone-600'}">${idx + 1}</span>
+                    <p class="text-sm leading-relaxed">${escapeHtml(s)}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 1-10 Post-Cooking Rating & Notes -->
+          <div class="bg-white rounded-3xl p-4 border border-stone-200/70 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-stone-900">Rate After Cooking</h3>
+                <p class="text-[11px] text-stone-400 mt-0.5">${r.lastCooked ? `Last cooked on ${escapeHtml(formatShortDate(r.lastCooked))}` : 'Rate 1–10 so you remember this dish'}</p>
+              </div>
+              ${r.rating ? `<button type="button" onclick="clearRecipeRating('${r.id}')" class="text-[11px] font-bold text-stone-400 hover:text-red-500 px-2 py-1 rounded-lg">Clear</button>` : ''}
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">
+              ${ratingButtons}
+            </div>
+            <input id="detail-cook-notes" type="text" maxlength="140" value="${escapeHtml(r.cookNotes || '')}" placeholder="Cooking notes (optional, e.g. add extra garlic)" class="w-full rounded-2xl bg-stone-50 border border-stone-200 px-3 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-coral-500/40 focus:border-coral-500" />
+            <button type="button" onclick="saveRecipeRating('${r.id}')" class="w-full py-2.5 rounded-2xl bg-coral-500 text-white font-bold text-xs shadow-sm shadow-coral-500/20 active:scale-[0.98] transition">
+              ${draftRating ? `Save Rating (${draftRating}/10) & Mark Cooked` : 'Mark as Cooked'}
+            </button>
+          </div>
+
+          <!-- Delete -->
+          <button onclick="deleteRecipe('${r.id}')" class="w-full py-3 rounded-2xl bg-red-50 text-red-600 font-bold text-xs active:scale-95 transition">
+            Delete Recipe
+          </button>
+        </div>
+      `;
+    }
+
+    function selectDraftRating(id, val) {
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return;
+      draftRating = val;
+      const notesEl = document.getElementById('detail-cook-notes');
+      if (notesEl) r.cookNotes = notesEl.value;
+      renderDetailModal(r);
+    }
+
+    function saveRecipeRating(id) {
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return;
+      const notesEl = document.getElementById('detail-cook-notes');
+      r.rating = draftRating;
+      r.cookNotes = notesEl ? notesEl.value.trim() : (r.cookNotes || '');
+      r.lastCooked = new Date().toISOString();
+      saveState();
+      renderDetailModal(r);
+      renderFavorites();
+      showToast(r.rating ? `Saved ${r.rating}/10 & marked cooked!` : 'Marked as cooked!');
+    }
+
+    function clearRecipeRating(id) {
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return;
+      r.rating = null;
+      r.cookNotes = '';
+      draftRating = null;
+      saveState();
+      renderDetailModal(r);
+      renderFavorites();
+      showToast('Rating cleared');
+    }
+
+    function changeDetailServings(id, delta) {
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return;
+      detailServings = Math.max(1, detailServings + delta);
+      renderDetailModal(r);
+    }
+
+    function setActiveStep(id, idx) {
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return;
+      activeStepIdx = idx;
+      renderDetailModal(r);
+    }
+
+    function addDetailToMealPlan(id) {
+      const day = document.getElementById('detail-day').value;
+      const slot = document.getElementById('detail-slot').value;
+      if (!state.mealPlan[day]) state.mealPlan[day] = {};
+      state.mealPlan[day][slot] = id;
+      saveState();
+      showToast(`Added to ${day} ${slot}!`);
+      closeModal('modal-detail');
+    }
+
+    function deleteRecipe(id) {
+      state.recipes = state.recipes.filter(r => r.id !== id);
+      DAYS.forEach(d => {
+        SLOTS.forEach(s => {
+          if (state.mealPlan[d]?.[s] === id) delete state.mealPlan[d][s];
+        });
+      });
+      saveState();
+      closeModal('modal-detail');
+      renderFavorites();
+      showToast('Recipe deleted');
+    }
+
+    // ============================================================
+    // 7. EDIT / MANUAL RECIPE MODAL
+    // ============================================================
+    function openEditModalById(id) {
+      const r = state.recipes.find(x => x.id === id);
+      if (r) {
+        closeModal('modal-detail');
+        openEditModal(r);
+      }
+    }
+
+    function openEditModal(r) {
+      document.getElementById('edit-modal-title').textContent = r?.id ? 'Edit Recipe' : 'New Recipe';
+      document.getElementById('edit-id').value = r?.id || '';
+      document.getElementById('edit-title').value = r?.title || '';
+      document.getElementById('edit-prep').value = r?.prepTime || '10m';
+      document.getElementById('edit-cook').value = r?.cookTime || '15m';
+      document.getElementById('edit-servings').value = r?.servings || 4;
+      document.getElementById('edit-cals').value = r?.macros?.calories || 0;
+      document.getElementById('edit-protein').value = r?.macros?.protein || '0g';
+      document.getElementById('edit-carbs').value = r?.macros?.netCarbs || '0g';
+      document.getElementById('edit-fat').value = r?.macros?.fat || '0g';
+      document.getElementById('edit-tags').value = (r?.tags || []).join(', ');
+      document.getElementById('edit-ingredients').value = (r?.ingredients || [])
+        .map(i => `${i.qty} ${i.unit || ''} ${i.item} | ${i.aisle || 'Other'}`.trim())
+        .join('\n');
+      document.getElementById('edit-steps').value = (r?.steps || []).join('\n');
+      openModal('modal-edit');
+    }
+
+    document.getElementById('form-edit-recipe').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value || ('rec-' + Date.now());
+      const ingLines = document.getElementById('edit-ingredients').value.split('\n').map(l => l.trim()).filter(Boolean);
+      const ingredients = ingLines.map(line => {
+        const [left, aislePart] = line.split('|').map(s => s.trim());
+        const match = left.match(/^([\d.\/]+)\s+(\S+)?\s*(.*)$/);
+        return {
+          qty: match ? parseFloat(match[1]) || 1 : 1,
+          unit: match && match[2] ? match[2] : '',
+          item: match && match[3] ? match[3] : left,
+          aisle: AISLES.includes(aislePart) ? aislePart : 'Other'
+        };
+      });
+
+      const updated = {
+        id,
+        title: document.getElementById('edit-title').value.trim(),
+        sourcePlatform: 'Custom',
+        prepTime: document.getElementById('edit-prep').value.trim() || '10m',
+        cookTime: document.getElementById('edit-cook').value.trim() || '15m',
+        servings: parseInt(document.getElementById('edit-servings').value, 10) || 4,
+        macros: {
+          calories: parseInt(document.getElementById('edit-cals').value, 10) || 0,
+          protein: document.getElementById('edit-protein').value.trim() || '0g',
+          netCarbs: document.getElementById('edit-carbs').value.trim() || '0g',
+          fat: document.getElementById('edit-fat').value.trim() || '0g'
+        },
+        tags: document.getElementById('edit-tags').value.split(',').map(t => t.trim()).filter(Boolean),
+        favorite: true,
+        ingredients,
+        steps: document.getElementById('edit-steps').value.split('\n').map(s => s.trim()).filter(Boolean)
+      };
+
+      const idx = state.recipes.findIndex(r => r.id === id);
+      if (idx >= 0) state.recipes[idx] = { ...state.recipes[idx], ...updated };
+      else state.recipes.unshift(updated);
+
+      if (currentExtracted && currentExtracted.id === id) {
+        currentExtracted = updated;
+        renderExtractedCard(updated);
+      }
+
+      saveState();
+      closeModal('modal-edit');
+      renderFavorites();
+      showToast('Recipe saved!');
+    });
+
+    // ============================================================
+    // 8. MEAL PLAN TAB
+    // ============================================================
+    function renderMealPlan() {
+      let total = 0;
+      DAYS.forEach(d => SLOTS.forEach(s => { if (state.mealPlan[d]?.[s]) total++; }));
+      document.getElementById('mealplan-count').textContent = `${total} Meal${total === 1 ? '' : 's'} Planned`;
+
+      document.getElementById('day-selector').innerHTML = DAYS.map(d => {
+        const active = state.selectedDay === d;
+        const short = d.slice(0, 3);
+        const count = SLOTS.filter(s => state.mealPlan[d]?.[s]).length;
+        return `
+          <button onclick="selectDay('${d}')" class="px-3.5 py-2 rounded-2xl shrink-0 border transition flex flex-col items-center min-w-[54px] ${active ? 'bg-stone-900 text-white border-stone-900 shadow-sm' : 'bg-white text-stone-600 border-stone-200'}">
+            <span class="text-[11px] font-bold">${short}</span>
+            <span class="w-1.5 h-1.5 rounded-full mt-1 ${count > 0 ? (active ? 'bg-coral-400' : 'bg-coral-500') : 'bg-transparent'}"></span>
+          </button>
+        `;
+      }).join('');
+
+      const dayPlan = state.mealPlan[state.selectedDay] || {};
+      document.getElementById('mealplan-slots').innerHTML = SLOTS.map(slot => {
+        const rid = dayPlan[slot];
+        const r = state.recipes.find(x => x.id === rid);
+        if (!r) {
+          return `
+            <div class="bg-white rounded-3xl p-4 border border-dashed border-stone-300 flex items-center justify-between">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-stone-400">${slot}</p>
+                <p class="text-sm font-medium text-stone-400 mt-0.5">No meal planned</p>
+              </div>
+              <button onclick="openMealPicker('${state.selectedDay}', '${slot}')" class="w-9 h-9 rounded-2xl bg-coral-50 text-coral-600 font-bold text-lg flex items-center justify-center active:scale-90 transition">+</button>
+            </div>
+          `;
+        }
+        return `
+          <div class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/70 flex items-center justify-between gap-3">
+            <div onclick="openRecipeDetail('${r.id}')" class="min-w-0 cursor-pointer flex-1">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-coral-500">${slot}</p>
+              <h4 class="text-sm font-extrabold text-stone-900 truncate mt-0.5">${escapeHtml(r.title)}</h4>
+              <p class="text-xs text-stone-500 mt-0.5">${r.macros?.calories || 0} cal • ${escapeHtml(r.macros?.netCarbs || '0g')} net carbs</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openMealPicker('${state.selectedDay}', '${slot}')" class="px-2.5 py-1.5 rounded-xl bg-stone-100 text-stone-600 text-[11px] font-bold">Swap</button>
+              <button onclick="removeMeal('${state.selectedDay}', '${slot}')" class="w-8 h-8 rounded-xl bg-red-50 text-red-500 text-xs font-bold">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectDay(d) {
+      state.selectedDay = d;
+      renderMealPlan();
+    }
+
+    function openMealPicker(day, slot) {
+      pickerTarget = { day, slot };
+      document.getElementById('picker-title').textContent = `Add to ${day} ${slot}`;
+      const list = document.getElementById('picker-list');
+      list.innerHTML = state.recipes.map(r => `
+        <button onclick="assignMeal('${r.id}')" class="w-full text-left p-3 rounded-2xl bg-stone-50 hover:bg-coral-50 border border-stone-200/70 transition flex items-center justify-between">
+          <div>
+            <p class="text-sm font-bold text-stone-900">${escapeHtml(r.title)}</p>
+            <p class="text-[11px] text-stone-500">${r.macros?.calories || 0} cal • ${escapeHtml(r.prepTime)}</p>
+          </div>
+          <span class="text-coral-500 font-bold text-lg">+</span>
+        </button>
+      `).join('');
+      openModal('modal-meal-picker');
+    }
+
+    function assignMeal(recipeId) {
+      if (!pickerTarget) return;
+      state.mealPlan[pickerTarget.day][pickerTarget.slot] = recipeId;
+      saveState();
+      closeModal('modal-meal-picker');
+      renderMealPlan();
+      showToast('Meal added!');
+    }
+
+    function removeMeal(day, slot) {
+      delete state.mealPlan[day][slot];
+      saveState();
+      renderMealPlan();
+    }
+
+    function generateGroceriesFromMealPlan() {
+      let added = 0;
+      DAYS.forEach(d => {
+        SLOTS.forEach(s => {
+          const rid = state.mealPlan[d]?.[s];
+          const r = state.recipes.find(x => x.id === rid);
+          if (!r) return;
+          (r.ingredients || []).forEach(ing => {
+            const exists = state.groceries.find(g => !g.checked && g.item.toLowerCase() === ing.item.toLowerCase() && g.unit === ing.unit);
+            if (exists) {
+              exists.qty = Number((exists.qty + (ing.qty || 1)).toFixed(2));
+            } else {
+              state.groceries.push({
+                id: 'g-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                item: ing.item,
+                qty: ing.qty || 1,
+                unit: ing.unit || '',
+                aisle: ing.aisle || 'Other',
+                checked: false
+              });
+            }
+            added++;
+          });
+        });
+      });
+      saveState();
+      if (added === 0) {
+        showToast('Plan a meal first to generate groceries.');
+      } else {
+        showToast('Grocery list generated!');
+        switchTab('groceries');
+      }
+    }
+
+    // ============================================================
+    // 9. GROCERIES TAB
+    // ============================================================
+    function renderGroceries() {
+      const total = state.groceries.length;
+      const done = state.groceries.filter(g => g.checked).length;
+      document.getElementById('grocery-summary').textContent = `${done}/${total} checked`;
+
+      const container = document.getElementById('groceries-list');
+      if (total === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-stone-200/70">
+            <p class="text-sm font-bold text-stone-700">Your list is empty</p>
+            <p class="text-xs text-stone-400 mt-1">Generate from your Meal Plan or add items above.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const grouped = {};
+      AISLES.forEach(a => (grouped[a] = []));
+      state.groceries.forEach(g => {
+        const a = AISLES.includes(g.aisle) ? g.aisle : 'Other';
+        grouped[a].push(g);
+      });
+
+      container.innerHTML = AISLES.filter(a => grouped[a].length > 0).map(aisle => {
+        const items = grouped[aisle].sort((x, y) => Number(x.checked) - Number(y.checked));
+        return `
+          <div class="bg-white rounded-3xl p-3.5 shadow-sm border border-stone-200/70 space-y-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-coral-600 px-1">${aisle}</h4>
+            <div class="divide-y divide-stone-100">
+              ${items.map(g => `
+                <label class="flex items-center gap-3 py-2.5 px-1 cursor-pointer ${g.checked ? 'opacity-45' : ''}">
+                  <input type="checkbox" ${g.checked ? 'checked' : ''} onchange="toggleGrocery('${g.id}')" class="w-5 h-5 accent-coral-500 rounded shrink-0" />
+                  <span class="text-sm flex-1 ${g.checked ? 'line-through text-stone-400' : 'text-stone-800 font-medium'}">
+                    ${g.qty ? `<strong>${formatQty(g.qty)} ${escapeHtml(g.unit || '')}</strong> ` : ''}${escapeHtml(g.item)}
+                  </span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleGrocery(id) {
+      const g = state.groceries.find(x => x.id === id);
+      if (g) {
+        g.checked = !g.checked;
+        saveState();
+        renderGroceries();
+      }
+    }
+
+    // ============================================================
+    // 10. HELPERS & EVENT BINDINGS
+    // ============================================================
+    function formatQty(val) {
+      const n = Number(val);
+      if (isNaN(n)) return '';
+      return Number.isInteger(n) ? n : Number(n.toFixed(2));
+    }
+
+    function formatShortDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // Bind Navigation Tabs
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Import Controls
+    const importUrlEl = document.getElementById('import-url');
+    const clearUrlBtn = document.getElementById('btn-clear-url');
+    const pasteUrlBtn = document.getElementById('btn-paste-url');
+
+    function syncUrlClearButton() {
+      if (importUrlEl.value.trim().length > 0) {
+        clearUrlBtn.classList.remove('hidden');
+      } else {
+        clearUrlBtn.classList.add('hidden');
+      }
+    }
+
+    importUrlEl.addEventListener('input', syncUrlClearButton);
+
+    clearUrlBtn.addEventListener('click', () => {
+      importUrlEl.value = '';
+      syncUrlClearButton();
+      hideImportNotice();
+      importUrlEl.focus();
+    });
+
+    pasteUrlBtn.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text) {
+            importUrlEl.value = text.trim();
+            syncUrlClearButton();
+            showToast('Link pasted!');
+            return;
+          }
+        }
+      } catch (e) {
+        // Fallback if clipboard read permission is denied in iFrame
+      }
+      importUrlEl.focus();
+      showToast('Tap and hold inside the box to paste.');
+    });
+
+    document.getElementById('btn-extract').addEventListener('click', extractRecipeWithAI);
+    document.getElementById('btn-cancel-extract').addEventListener('click', cancelExtraction);
+    document.getElementById('btn-manual-create').addEventListener('click', () => openEditModal(null));
+
+    // Search & Sort
+    document.getElementById('search-favorites').addEventListener('input', e => {
+      state.searchQuery = e.target.value;
+      renderFavorites();
+    });
+
+    document.getElementById('sort-favorites').addEventListener('change', e => {
+      state.sortBy = e.target.value;
+      saveState();
+      renderFavorites();
+    });
+
+    // Meal Plan
+    document.getElementById('btn-generate-groceries').addEventListener('click', generateGroceriesFromMealPlan);
+
+    // Groceries Form
+    document.getElementById('form-add-grocery').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = document.getElementById('grocery-input');
+      const aisle = document.getElementById('grocery-aisle').value;
+      const val = input.value.trim();
+      if (!val) return;
+      state.groceries.unshift({
+        id: 'g-' + Date.now(),
+        item: val,
+        qty: '',
+        unit: '',
+        aisle,
+        checked: false
+      });
+      input.value = '';
+      saveState();
+      renderGroceries();
+    });
+
+    document.getElementById('btn-clear-checked').addEventListener('click', () => {
+      state.groceries = state.groceries.filter(g => !g.checked);
+      saveState();
+      renderGroceries();
+    });
+
+    document.getElementById('btn-clear-all-groceries').addEventListener('click', () => {
+      state.groceries = [];
+      saveState();
+      renderGroceries();
+      showToast('Grocery list cleared');
+    });
+
+    // Settings & Backup
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      document.getElementById('input-api-key').value = state.geminiApiKey || '';
+      openModal('modal-settings');
+    });
+    document.getElementById('btn-save-api-key').addEventListener('click', () => {
+      state.geminiApiKey = document.getElementById('input-api-key').value.trim();
+      saveState();
+      showToast(state.geminiApiKey ? 'Gemini API key saved!' : 'API key cleared (using Local Parser)');
+    });
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = JSON.stringify(state, null, 2);
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('JSON backup copied to clipboard!');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed.recipes) {
+            state = { ...state, ...parsed };
+            saveState();
+            closeModal('modal-settings');
+            switchTab('favorites');
+            showToast('Backup restored!');
+          }
+        } catch {
+          showToast('Invalid JSON backup file.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      state.recipes = JSON.parse(JSON.stringify(SAMPLE_RECIPES));
+      saveState();
+      closeModal('modal-settings');
+      switchTab('favorites');
+      showToast('Sample recipes restored!');
+    });
+
+    // Initialize App
+    loadState();
+    updateBadges();
+    switchTab('import');
+  </script>
+</body>
+</html>
