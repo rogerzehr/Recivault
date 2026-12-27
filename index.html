@@ -190,6 +190,19 @@
           <input id="search-favorites" type="search" placeholder="Search recipes or ingredients..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-stone-200/80 text-sm focus:outline-none focus:ring-2 focus:ring-coral-500/40 focus:border-coral-500 shadow-sm" />
         </div>
 
+        <!-- What's in My Fridge? Pantry Match -->
+        <div class="bg-white rounded-3xl p-3 border border-stone-200/80 shadow-sm space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold text-stone-800">🧊 What's in my fridge?</span>
+            <button id="btn-clear-fridge" type="button" class="hidden text-[11px] font-bold text-coral-600 hover:text-coral-700">Clear</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="fridge-input" type="text" placeholder="e.g. chicken, garlic, soy sauce" class="flex-1 bg-stone-50 rounded-2xl px-3 py-2 text-xs border border-stone-200 focus:outline-none focus:ring-2 focus:ring-coral-500/40 focus:border-coral-500" />
+            <button id="btn-fridge-match" type="button" class="px-3.5 py-2 rounded-2xl bg-stone-900 text-white text-xs font-bold active:scale-95 transition shrink-0">Match</button>
+          </div>
+          <p id="fridge-status" class="hidden text-[11px] text-stone-500 px-1"></p>
+        </div>
+
         <!-- Filter Chips + Sort Selector -->
         <div class="flex items-center gap-2">
           <div id="filter-chips" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -391,12 +404,12 @@
             <button id="btn-save-api-key" class="px-3.5 py-2 rounded-xl bg-coral-500 text-white text-xs font-bold active:scale-95 transition">Save</button>
           </div>
           <p class="text-[11px] text-stone-400 leading-snug">
-            Stored only on your iPhone. Without a key, ReciVault uses the built-in <strong>Local Smart Parser</strong> to extract your exact pasted recipe text offline.
+            Stored only on your phone. Used with <strong>Google Search grounding</strong> when Facebook or Instagram blocks scraping.
           </p>
         </div>
 
         <p class="text-xs text-stone-500 leading-relaxed">
-          All your recipes, meal plans, and groceries are saved locally on your iPhone. Export a JSON backup anytime.
+          All your recipes, meal plans, and groceries are saved locally on your phone. Export a JSON backup anytime.
         </p>
 
         <div class="space-y-2">
@@ -539,6 +552,7 @@
       activeFilter: 'All',
       sortBy: 'newest',
       searchQuery: '',
+      fridgeQuery: '',
       selectedDay: 'Monday',
       geminiApiKey: ''
     };
@@ -988,7 +1002,6 @@
         .map(l => l.trim())
         .filter(Boolean);
 
-      // Extract meta info (prep, cook, servings)
       let prepTime = '10m';
       let cookTime = '15m';
       let servings = 4;
@@ -1003,7 +1016,6 @@
       const servMatch = fullLower.match(/(?:serves|servings|yield)\s*[:\-]?\s*(\d+)/i);
       if (servMatch) servings = parseInt(servMatch[1], 10) || 4;
 
-      // Detect Title
       let title = '';
       const headingRegex = /^(ingredients|what you need|you'?ll need|for the|instructions|directions|steps|method|preparation|how to make|prep:|cook:|serves:|servings:)/i;
       for (const line of lines) {
@@ -1022,7 +1034,6 @@
       }
       if (!title) title = 'Imported Recipe';
 
-      // Split into Ingredients and Steps sections
       let section = 'intro';
       const rawIngredients = [];
       const rawSteps = [];
@@ -1040,7 +1051,7 @@
           section = 'steps';
           continue;
         }
-        if (line.toLowerCase().startsWith('#')) continue; // skip hashtags
+        if (line.toLowerCase().startsWith('#')) continue;
         if (/^(prep|cook|total|servings|serves|yield)\b/i.test(cleanCheck) && cleanCheck.length < 35) continue;
 
         if (section === 'ingredients') {
@@ -1048,7 +1059,6 @@
         } else if (section === 'steps') {
           rawSteps.push(line.replace(/^(?:step\s*\d+[:.)\-]?|\d+[.)\-]|[-•*])\s*/i, '').trim());
         } else {
-          // Heuristic when no explicit headings exist
           if (/^[\d½⅓⅔¼¾⅛]/.test(line) && /(cup|tbsp|tsp|lb|lbs|oz|g|kg|ml|clove|slice|piece|can|pinch|dash|tablespoon|teaspoon|pound)/i.test(line)) {
             rawIngredients.push(line.replace(/^[-•*]\s*/, '').trim());
           } else if (line !== title && line.length > 25) {
@@ -1057,7 +1067,6 @@
         }
       }
 
-      // Parse each ingredient line into {qty, unit, item, aisle}
       const unitPattern = /^(cups?|tbsps?|tablespoons?|tsps?|teaspoons?|lbs?|pounds?|oz|ounces?|g|grams?|kg|ml|l|cloves?|slices?|pieces?|cans?|pinch(?:es)?|dash(?:es)?|stalks?|heads?|bunches?|sprigs?|packages?|pkgs?|bags?|boxes?)\b/i;
 
       const ingredients = rawIngredients.map(line => {
@@ -1103,20 +1112,17 @@
       };
     }
 
-    async function fetchWithBackoff(url, options, retries = 2, delay = 900) {
-      for (let i = 0; i < retries; i++) {
-        try {
-          const res = await fetch(url, options);
-          if (res.ok) return res;
-          if (res.status === 429 && i < retries - 1) {
-            await new Promise(r => setTimeout(r, delay * Math.pow(2, i)));
-            continue;
-          }
-          throw new Error(`HTTP ${res.status}`);
-        } catch (err) {
-          if (i === retries - 1) throw err;
-          await new Promise(r => setTimeout(r, delay * Math.pow(2, i)));
-        }
+    function extractJsonFromText(text) {
+      if (!text) return null;
+      const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      const candidate = fenced ? fenced[1].trim() : text.trim();
+      const firstBrace = candidate.indexOf('{');
+      const lastBrace = candidate.lastIndexOf('}');
+      if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) return null;
+      try {
+        return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+      } catch (e) {
+        return null;
       }
     }
 
@@ -1146,6 +1152,7 @@
       try {
         let fetchedMeta = { title: '', description: '', thumbnail: '', author: '', schemaRecipe: null };
         let combinedText = '';
+        let lastAiError = '';
 
         // Layer 1: Non-blocking parallel metadata fetch (max ~4s)
         if (urlInput) {
@@ -1175,95 +1182,99 @@
 
         // Layer 2: Gemini AI Extraction (with Google Search grounding for URL-only links)
         const apiKey = (state.geminiApiKey || '').trim();
-        const canTryGemini = Boolean(apiKey || urlInput);
+        if (apiKey) {
+          setLoadingStatus('Running Gemini AI search...', 'Looking up recipe details for this link');
+          const useSearchGrounding = Boolean(urlInput && !combinedText);
+          const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
-        if (canTryGemini) {
-          setLoadingStatus('Running AI extraction...', 'Structuring ingredients, aisles & cooking steps');
-          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const jsonInstruction = `Return ONLY valid JSON (no markdown commentary) with this exact structure:
+{
+  "title": "Recipe Title",
+  "prepTime": "10m",
+  "cookTime": "20m",
+  "servings": 4,
+  "macros": { "calories": 400, "protein": "30g", "netCarbs": "5g", "fat": "20g" },
+  "tags": ["Imported", "${detected}"],
+  "ingredients": [{ "qty": 1, "unit": "tbsp", "item": "olive oil", "aisle": "Pantry & Oils" }],
+  "steps": ["Step 1...", "Step 2..."]
+}
+Valid aisle values: "Produce", "Meat & Poultry", "Dairy & Eggs", "Pantry & Oils", "Spices & Seasonings", "Other".`;
 
-          const prompt = `Extract ONLY the exact recipe associated with the link and/or text below. Do NOT substitute an unrelated sample recipe like steak bites unless the link/text is actually about steak bites. If only a URL is available, use search grounding to look up its real title, ingredients, and steps.
+          const prompt = `Extract ONLY the exact recipe associated with the link and/or text below. Do NOT substitute an unrelated sample recipe like steak bites unless the link/text is actually about steak bites. If only a URL is available, use Google Search to look up its real title, ingredients, and steps.
 Platform: ${detected}
 URL: ${urlInput || 'None'}
 Metadata / Caption / Text:
-${combinedText || '(No text retrieved due to login wall — rely strictly on the URL and search results)'}`;
+${combinedText || '(No text retrieved due to login wall — rely strictly on Google Search results for this URL)'}
 
-          const payload = {
-            contents: [{ parts: [{ text: prompt }] }],
-            ...(urlInput && !combinedText ? { tools: [{ google_search: {} }] } : {}),
-            generationConfig: {
-              responseMimeType: 'application/json',
-              responseSchema: {
-                type: 'OBJECT',
-                properties: {
-                  title: { type: 'STRING' },
-                  prepTime: { type: 'STRING' },
-                  cookTime: { type: 'STRING' },
-                  servings: { type: 'NUMBER' },
-                  macros: {
-                    type: 'OBJECT',
-                    properties: {
-                      calories: { type: 'NUMBER' },
-                      protein: { type: 'STRING' },
-                      netCarbs: { type: 'STRING' },
-                      fat: { type: 'STRING' }
-                    }
-                  },
-                  tags: { type: 'ARRAY', items: { type: 'STRING' } },
-                  ingredients: {
-                    type: 'ARRAY',
-                    items: {
-                      type: 'OBJECT',
-                      properties: {
-                        qty: { type: 'NUMBER' },
-                        unit: { type: 'STRING' },
-                        item: { type: 'STRING' },
-                        aisle: {
-                          type: 'STRING',
-                          enum: ['Produce', 'Meat & Poultry', 'Dairy & Eggs', 'Pantry & Oils', 'Spices & Seasonings', 'Other']
-                        }
-                      }
-                    }
-                  },
-                  steps: { type: 'ARRAY', items: { type: 'STRING' } }
-                },
-                required: ['title', 'prepTime', 'cookTime', 'servings', 'macros', 'ingredients', 'steps']
+${jsonInstruction}`;
+
+          const payload = useSearchGrounding
+            ? {
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ google_search: {} }]
               }
-            }
-          };
+            : {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                  responseMimeType: 'application/json'
+                }
+              };
 
-          try {
-            const response = await fetchWithTimeout(apiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            }, 6000, signal);
-
+          for (const model of modelsToTry) {
             if (isStale()) return;
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            try {
+              const response = await fetchWithTimeout(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              }, 15000, signal);
 
-            if (response.ok) {
+              if (isStale()) return;
+
+              if (!response.ok) {
+                let errMsg = `HTTP ${response.status}`;
+                try {
+                  const errJson = await response.json();
+                  errMsg = errJson?.error?.message || errMsg;
+                } catch (e) {}
+                lastAiError = `${model}: ${errMsg}`;
+                continue;
+              }
+
               const data = await response.json();
-              const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (rawJson) {
-                const parsed = JSON.parse(rawJson);
+              const parts = data?.candidates?.[0]?.content?.parts || [];
+              const rawText = parts.map(p => p.text || '').join('\n');
+              const parsed = extractJsonFromText(rawText);
+
+              if (parsed && parsed.title) {
                 currentExtracted = {
                   id: 'rec-' + Date.now(),
                   sourcePlatform: detected,
                   sourceUrl: urlInput,
                   thumbnail: fetchedMeta.thumbnail || '',
-                  extractionMode: urlInput && !combinedText ? 'Gemini AI (URL Grounded)' : 'Gemini AI',
+                  extractionMode: useSearchGrounding ? `Gemini AI (Grounded)` : 'Gemini AI',
                   favorite: true,
                   ...parsed,
-                  tags: parsed.tags && parsed.tags.length ? parsed.tags : ['Imported', detected]
+                  tags: Array.isArray(parsed.tags) && parsed.tags.length ? parsed.tags : ['Imported', detected],
+                  ingredients: Array.isArray(parsed.ingredients) && parsed.ingredients.length
+                    ? parsed.ingredients
+                    : [{ qty: 1, unit: '', item: 'Review & add ingredients in Edit', aisle: 'Other' }],
+                  steps: Array.isArray(parsed.steps) && parsed.steps.length
+                    ? parsed.steps
+                    : ['Review & add steps in Edit']
                 };
                 renderExtractedCard(currentExtracted);
                 showImportNotice(`Extracted with <strong>${escapeHtml(currentExtracted.extractionMode)}</strong> from your ${detected} link!`, 'emerald');
                 showToast('Recipe extracted with AI!');
                 return;
+              } else {
+                lastAiError = `${model}: AI did not return a valid recipe JSON.`;
               }
+            } catch (aiErr) {
+              if (isStale()) return;
+              lastAiError = aiErr?.message || String(aiErr);
             }
-          } catch (aiErr) {
-            if (isStale()) return;
-            // Fall through cleanly to local parser / saved link card
           }
         }
 
@@ -1300,11 +1311,14 @@ ${combinedText || '(No text retrieved due to login wall — rely strictly on the
           tags: ['Imported', detected],
           favorite: true,
           ingredients: [{ qty: 1, unit: '', item: 'Tap Edit to add ingredients', aisle: 'Other' }],
-          steps: ['Tap Edit to add cooking steps, or add a Gemini API key in Settings for direct URL grounding.']
+          steps: ['Tap Edit to add cooking steps.']
         };
         renderExtractedCard(currentExtracted);
+        const detailErr = lastAiError
+          ? `<br/><span class="text-[11px] opacity-80">AI error: ${escapeHtml(lastAiError)}</span>`
+          : (!apiKey ? '<br/><span class="text-[11px] opacity-80">Tip: Add a Gemini API key in Settings to enable Google Search lookup.</span>' : '');
         showImportNotice(
-          `${detected} blocked automated scraping and AI extraction was unavailable. I saved your link${fetchedMeta.thumbnail ? ' &amp; thumbnail' : ''}—tap <strong>Edit</strong> below to fill in details.`,
+          `${detected} blocked automated scraping and AI extraction was unavailable. I saved your link${fetchedMeta.thumbnail ? ' &amp; thumbnail' : ''}—tap <strong>Edit</strong> below to fill in details.${detailErr}`,
           'amber'
         );
       } catch (err) {
@@ -1404,6 +1418,15 @@ ${combinedText || '(No text retrieved due to login wall — rely strictly on the
       if (sortEl) sortEl.value = state.sortBy || 'newest';
 
       const q = state.searchQuery.toLowerCase();
+      const fridgeTokens = (state.fridgeQuery || '')
+        .split(',')
+        .map(t => t.trim().toLowerCase())
+        .filter(Boolean);
+
+      const fridgeStatusEl = document.getElementById('fridge-status');
+      const clearFridgeBtn = document.getElementById('btn-clear-fridge');
+      if (clearFridgeBtn) clearFridgeBtn.classList.toggle('hidden', fridgeTokens.length === 0);
+
       let filtered = state.recipes.filter(r => {
         const matchesFilter =
           state.activeFilter === 'All'
@@ -1415,14 +1438,43 @@ ${combinedText || '(No text retrieved due to login wall — rely strictly on the
         return matchesFilter && matchesSearch;
       });
 
-      if (state.sortBy === 'highest') {
-        filtered = [...filtered].sort((a, b) => (b.rating || 0) - (a.rating || 0));
-      } else if (state.sortBy === 'recent') {
-        filtered = [...filtered].sort((a, b) => {
-          const tA = a.lastCooked ? new Date(a.lastCooked).getTime() : 0;
-          const tB = b.lastCooked ? new Date(b.lastCooked).getTime() : 0;
-          return tB - tA;
+      const matchMap = {};
+      if (fridgeTokens.length > 0) {
+        filtered.forEach(r => {
+          const ings = r.ingredients || [];
+          const have = [];
+          const missing = [];
+          ings.forEach(ing => {
+            const itemLower = (ing.item || '').toLowerCase();
+            if (fridgeTokens.some(tok => itemLower.includes(tok))) {
+              have.push(ing);
+            } else {
+              missing.push(ing);
+            }
+          });
+          const pct = ings.length > 0 ? Math.round((have.length / ings.length) * 100) : 0;
+          matchMap[r.id] = { have, missing, pct };
         });
+
+        filtered = [...filtered].sort((a, b) => (matchMap[b.id]?.pct || 0) - (matchMap[a.id]?.pct || 0));
+        if (fridgeStatusEl) {
+          const goodMatches = filtered.filter(r => (matchMap[r.id]?.have.length || 0) > 0).length;
+          fridgeStatusEl.textContent = goodMatches > 0
+            ? `Found ${goodMatches} recipe${goodMatches === 1 ? '' : 's'} using your ingredients (sorted by best match).`
+            : 'No direct ingredient matches yet — try broader words like "chicken" or "garlic".';
+          fridgeStatusEl.classList.remove('hidden');
+        }
+      } else {
+        if (fridgeStatusEl) fridgeStatusEl.classList.add('hidden');
+        if (state.sortBy === 'highest') {
+          filtered = [...filtered].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+        } else if (state.sortBy === 'recent') {
+          filtered = [...filtered].sort((a, b) => {
+            const tA = a.lastCooked ? new Date(a.lastCooked).getTime() : 0;
+            const tB = b.lastCooked ? new Date(b.lastCooked).getTime() : 0;
+            return tB - tA;
+          });
+        }
       }
 
       const listEl = document.getElementById('favorites-list');
@@ -1436,13 +1488,16 @@ ${combinedText || '(No text retrieved due to login wall — rely strictly on the
         return;
       }
 
-      listEl.innerHTML = filtered.map(r => `
+      listEl.innerHTML = filtered.map(r => {
+        const m = matchMap[r.id];
+        return `
         <article onclick="openRecipeDetail('${r.id}')" class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/70 active:scale-[0.99] transition cursor-pointer space-y-2.5">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center flex-wrap gap-1.5 mb-1">
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${platformBadgeClass(r.sourcePlatform)}">${r.sourcePlatform || 'Custom'}</span>
                 ${r.rating ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">★ ${r.rating}/10</span>` : ''}
+                ${m ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.pct >= 50 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-stone-100 text-stone-600 border border-stone-200'}">${m.pct}% match</span>` : ''}
                 <span class="text-[11px] font-medium text-stone-400">⏱ ${escapeHtml(r.prepTime)}</span>
               </div>
               <h3 class="text-base font-extrabold text-stone-900 leading-snug">${escapeHtml(r.title)}</h3>
@@ -1454,6 +1509,19 @@ ${combinedText || '(No text retrieved due to login wall — rely strictly on the
             </button>
           </div>
 
+          ${m && m.missing.length > 0 ? `
+            <div class="bg-stone-50 rounded-2xl p-2.5 border border-stone-200/70 flex items-center justify-between gap-2">
+              <p class="text-[11px] text-stone-600 leading-snug truncate">
+                <strong class="text-stone-800">Missing ${m.missing.length}:</strong> ${escapeHtml(m.missing.slice(0, 3).map(x => x.item).join(', '))}${m.missing.length > 3 ? '...' : ''}
+              </p>
+              <button type="button" onclick="event.stopPropagation(); addMissingToGroceries('${r.id}')" class="px-2.5 py-1 rounded-xl bg-coral-50 text-coral-600 border border-coral-200/70 text-[10px] font-extrabold shrink-0 active:scale-95 transition">+ List</button>
+            </div>
+          ` : m && m.have.length > 0 ? `
+            <div class="bg-emerald-50 rounded-2xl px-2.5 py-1.5 border border-emerald-200/70 text-[11px] font-bold text-emerald-700">
+              You have all ingredients!
+            </div>
+          ` : ''}
+
           <div class="flex items-center justify-between pt-1 border-t border-stone-100">
             <div class="flex items-center gap-2 text-xs font-semibold text-stone-600">
               <span>${r.macros?.calories || 0} cal</span>
@@ -1463,7 +1531,37 @@ ${combinedText || '(No text retrieved due to login wall — rely strictly on the
             <span class="text-[11px] font-bold text-stone-400">${r.lastCooked ? `Cooked ${escapeHtml(formatShortDate(r.lastCooked))}` : `${r.servings} servings`}</span>
           </div>
         </article>
-      `).join('');
+      `;
+      }).join('');
+    }
+
+    function addMissingToGroceries(recipeId) {
+      const r = state.recipes.find(x => x.id === recipeId);
+      if (!r) return;
+      const fridgeTokens = (state.fridgeQuery || '')
+        .split(',')
+        .map(t => t.trim().toLowerCase())
+        .filter(Boolean);
+
+      let added = 0;
+      (r.ingredients || []).forEach(ing => {
+        const itemLower = (ing.item || '').toLowerCase();
+        if (fridgeTokens.some(tok => itemLower.includes(tok))) return;
+        const exists = state.groceries.find(g => !g.checked && g.item.toLowerCase() === itemLower && g.unit === ing.unit);
+        if (!exists) {
+          state.groceries.push({
+            id: 'g-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            item: ing.item,
+            qty: ing.qty || 1,
+            unit: ing.unit || '',
+            aisle: ing.aisle || 'Other',
+            checked: false
+          });
+          added++;
+        }
+      });
+      saveState();
+      showToast(added > 0 ? `Added ${added} missing item${added === 1 ? '' : 's'} to Groceries!` : 'Missing items already on your list!');
     }
 
     function setFilter(f) {
@@ -2009,6 +2107,25 @@ ${combinedText || '(No text retrieved due to login wall — rely strictly on the
     // Search & Sort
     document.getElementById('search-favorites').addEventListener('input', e => {
       state.searchQuery = e.target.value;
+      renderFavorites();
+    });
+
+    // What's in My Fridge? Pantry Match
+    const fridgeInputEl = document.getElementById('fridge-input');
+    document.getElementById('btn-fridge-match').addEventListener('click', () => {
+      state.fridgeQuery = fridgeInputEl.value;
+      renderFavorites();
+    });
+    fridgeInputEl.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        state.fridgeQuery = fridgeInputEl.value;
+        renderFavorites();
+      }
+    });
+    document.getElementById('btn-clear-fridge').addEventListener('click', () => {
+      fridgeInputEl.value = '';
+      state.fridgeQuery = '';
       renderFavorites();
     });
 
